@@ -1,0 +1,8 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "scripts": {
+        "build": "echo ok",
+        "dev": "vite"
+    }
+}
