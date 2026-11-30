@@ -5159,13 +5159,21 @@ class PenilaianController extends Controller
             \Illuminate\Support\Facades\Log::warning("Background async sync on sign failed: " . $e->getMessage());
         }
 
-        // Upload PDF to Google Drive asynchronously in background ONLY when document is finalized ('selesai') (< 5ms dispatch)
-        if ($nextStatus === 'selesai') {
-            try {
-                GoogleSyncService::uploadPdfToDriveAsync((int)$id);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("Upload PDF dispatch failed: " . $e->getMessage());
-            }
+        // Upload PDF to Google Drive on every signature stage (Foreman, Section Head, Manager/Dept Head, Division Head, Secretary)
+        $isSecretaryDocForDrive = ($kodeForm === '07-006-SECRETARY')
+            || str_contains(strtoupper((string)($karyawan['seksi'] ?? ($karyawan['nama_sect'] ?? ''))), 'SECRETARY')
+            || in_array((string)($dokumen['nrp'] ?? ''), ['268', '1237'], true);
+        $stageDriveFolder = match (true) {
+            $isSecretaryDocForDrive => 'SECRETARY',
+            $level === 'div_head' || ($isGol4Up && $nextStatus === 'selesai') => 'DIVISION HEAD',
+            $level === 'dept_head' || ($kodeForm === '07-006-DH' && $level === 'foreman') || (!$isGol4Up && $nextStatus === 'selesai') => 'MANAGER',
+            $level === 'section_head' || ($kodeForm === '07-006-SH' && $level === 'foreman') => 'SECTION HEAD',
+            default => 'FOREMAN',
+        };
+        try {
+            GoogleSyncService::uploadPdfToDriveAsync((int)$id, $stageDriveFolder);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Upload PDF dispatch failed: " . $e->getMessage());
         }
 
         return redirect(self::getFormUrlForUser($user, $id))

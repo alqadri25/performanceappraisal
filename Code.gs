@@ -1308,11 +1308,13 @@ function doPost(e) {
       var division = String(postData.division || postData.divisi || 'MANUFACTURING DIVISION').toUpperCase().trim();
       var seksi = String(postData.seksi || '').toUpperCase().trim();
       var tahun = String(postData.tahun || postData.periode_tahun || CONFIG.DEFAULT_YEAR).trim();
+      var stageFolderName = String(postData.stage_folder || '').toUpperCase().trim();
 
       var filename = 'PK_' + tahun + '_' + nrp + '_' + nama + '_' + jabatan + '_' + golongan + '.pdf';
       var rootFolder = DriveApp.getFolderById(CONFIG.DRIVE_FOLDER_ID);
       var yearFolder = getOrCreateSubfolder(rootFolder, 'TAHUN ' + tahun);
-      var divFolder = getOrCreateSubfolder(yearFolder, division);
+      var stageParentFolder = stageFolderName ? getOrCreateSubfolder(yearFolder, stageFolderName) : yearFolder;
+      var divFolder = getOrCreateSubfolder(stageParentFolder, division);
       var deptFolder = getOrCreateSubfolder(divFolder, departemen);
       var targetFolder = (seksi && seksi !== '-' && seksi !== 'SEMUA') ? getOrCreateSubfolder(deptFolder, seksi) : deptFolder;
 

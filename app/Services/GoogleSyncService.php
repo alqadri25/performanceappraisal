@@ -1444,8 +1444,17 @@ class GoogleSyncService
      * Non-blocking Async Dispatch for PDF Upload to Google Drive.
      * Generates and uploads PDF in background immediately (< 5ms response time).
      */
-    public static function uploadPdfToDriveAsync(int $dokumenId): void
+    public static function uploadPdfToDriveAsync(int $dokumenId, ?string $stageFolder = null): void
     {
+        if (self::isServerless()) {
+            try {
+                self::uploadPdfToDrive($dokumenId, null, $stageFolder);
+            } catch (\Throwable $e) {
+                Log::warning("Serverless Google uploadPdfToDrive failed: " . $e->getMessage());
+            }
+            return;
+        }
+
         try {
             $artisanPath = base_path('artisan');
 
@@ -1493,9 +1502,9 @@ class GoogleSyncService
     }
 
     /**
-     * Upload finalized appraisal PDF to Google Drive via Apps Script Web App
+     * Upload appraisal PDF to Google Drive via Apps Script Web App
      */
-    public static function uploadPdfToDrive(int $dokumenId, ?string $pdfBinary = null): array
+    public static function uploadPdfToDrive(int $dokumenId, ?string $pdfBinary = null, ?string $stageFolder = null): array
     {
         $config = self::getConfig();
         $appscriptUrl = $config['appscript_url'] ?? '';
@@ -1518,6 +1527,28 @@ class GoogleSyncService
         $seksi = (string)($karyawanArr['seksi'] ?? '');
         $division = (string)($karyawanArr['division'] ?? ($karyawanArr['divisi'] ?? 'MANUFACTURING DIVISION'));
 
+        if (empty($stageFolder)) {
+            $kodeForm = (string)($dokumen->kode_form ?? '');
+            $status = (string)($dokumen->status ?? '');
+            $isSec = ($kodeForm === '07-006-SECRETARY')
+                || str_contains(strtoupper((string)($karyawanArr['seksi'] ?? ($karyawanArr['nama_sect'] ?? ''))), 'SECRETARY')
+                || in_array((string)$dokumen->nrp, ['268', '1237'], true);
+            $ttdLevels = DB::table('tanda_tangan')->where('dokumen_id', $dokumenId)->pluck('level')->toArray();
+            $isGol4 = str_starts_with($kodeForm, '07-006');
+
+            if ($isSec) {
+                $stageFolder = 'SECRETARY';
+            } elseif (in_array('div_head', $ttdLevels, true) || ($isGol4 && $status === 'selesai')) {
+                $stageFolder = 'DIVISION HEAD';
+            } elseif (in_array('dept_head', $ttdLevels, true) || $status === 'menunggu_div_head' || ($kodeForm === '07-006-DH' && in_array('foreman', $ttdLevels, true)) || (!$isGol4 && $status === 'selesai')) {
+                $stageFolder = 'MANAGER';
+            } elseif (in_array('section_head', $ttdLevels, true) || $status === 'menunggu_dept_head' || ($kodeForm === '07-006-SH' && in_array('foreman', $ttdLevels, true))) {
+                $stageFolder = 'SECTION HEAD';
+            } else {
+                $stageFolder = 'FOREMAN';
+            }
+        }
+
         if (empty($pdfBinary)) {
             try {
                 $calcService = app(\App\Services\AppraisalCalculationService::class);
@@ -1538,7 +1569,7 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout(15)->withoutVerifying()->post($appscriptUrl, [
+            $response = Http::timeout(30)->withoutVerifying()->post($appscriptUrl, [
                 'action' => 'save_pdf',
                 'pdf_base64' => base64_encode($pdfBinary),
                 'nrp' => (string)($karyawanArr['nrp'] ?? $dokumen->nrp),
@@ -1550,6 +1581,7 @@ class GoogleSyncService
                 'seksi' => $seksi,
                 'tahun' => $tahun,
                 'status' => (string)($dokumen->status ?? ''),
+                'stage_folder' => $stageFolder,
             ]);
 
             if ($response->successful()) {
