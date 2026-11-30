@@ -1779,19 +1779,28 @@ class GoogleSyncService
                 $hasCalcScore || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])
             );
 
-            $grandTotal = $hasCalcScore ? (float)$activeCalc['grand_total'] : $cleanTotalNilai;
+            $hasFinalTierScores = !empty($scoresDiv) || !empty($scoresDept);
+            $preferDocTotal = $cleanTotalNilai > 0
+                && !$hasFinalTierScores
+                && in_array($scope, [null, 'department_head', 'division_head'], true)
+                && in_array($status, ['menunggu_div_head', 'selesai']);
+
+            $calcTotal = $hasCalcScore ? (float)$activeCalc['grand_total'] : 0.0;
+            $grandTotal = ($preferDocTotal || !$hasCalcScore) ? $cleanTotalNilai : $calcTotal;
+            $scale = ($preferDocTotal && $calcTotal > 0 && abs($cleanTotalNilai - $calcTotal) > 0.02) ? ($cleanTotalNilai / $calcTotal) : 1.0;
+
             $hasilKerja = ($hasCalcScore && isset($activeCalc['groups']['hasil_kerja']))
-                ? number_format((float)$activeCalc['groups']['hasil_kerja']['weighted_score'], 2)
+                ? number_format(round((float)$activeCalc['groups']['hasil_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $prosesKerja = ($hasCalcScore && isset($activeCalc['groups']['proses_kerja']))
-                ? number_format((float)$activeCalc['groups']['proses_kerja']['weighted_score'], 2)
+                ? number_format(round((float)$activeCalc['groups']['proses_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $sikapKerja = ($hasCalcScore && isset($activeCalc['groups']['sikap_kerja']))
-                ? number_format((float)$activeCalc['groups']['sikap_kerja']['weighted_score'], 2)
+                ? number_format(round((float)$activeCalc['groups']['sikap_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $hasManMgt = $activeCalc && isset($activeCalc['groups']['man_management']);
             $manMgt = ($hasCalcScore && $hasManMgt)
-                ? number_format((float)$activeCalc['groups']['man_management']['weighted_score'], 2)
+                ? number_format(round((float)$activeCalc['groups']['man_management']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $totalNilai = ($grandTotal > 0) ? number_format($grandTotal, 2) : '-';
 

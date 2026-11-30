@@ -9829,12 +9829,21 @@ class PenilaianController extends Controller
 
                 // Populate numeric values whenever actual scores exist in nilai (or stored total_nilai when evaluated)
                 $hasManMgt = isset($calc['groups']['man_management']);
+                $hasFinalTierScores = $docId && (!empty($nilaiByDoc[$docId]['div_head']) || !empty($nilaiByDoc[$docId]['dept_head']));
+                $preferDocTotal = $cleanDocTotal !== null
+                    && !$hasFinalTierScores
+                    && in_array($status, ['menunggu_div_head', 'selesai'])
+                    && ($filterAtasan !== 'foreman');
+
                 if (($calc['grand_total'] ?? 0) > 0) {
-                    $totalNilaiVal = (float)$calc['grand_total'];
-                    $hasilKerjaVal = $calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00;
-                    $prosesKerjaVal = $calc['groups']['proses_kerja']['weighted_score'] ?? 0.00;
-                    $sikapKerjaVal = $calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00;
-                    $manMgtVal = $hasManMgt ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                    $calcTotal = (float)$calc['grand_total'];
+                    $totalNilaiVal = $preferDocTotal ? $cleanDocTotal : $calcTotal;
+                    $scale = ($preferDocTotal && abs($cleanDocTotal - $calcTotal) > 0.02) ? ($cleanDocTotal / $calcTotal) : 1.0;
+
+                    $hasilKerjaVal = round((float)($calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00) * $scale, 2);
+                    $prosesKerjaVal = round((float)($calc['groups']['proses_kerja']['weighted_score'] ?? 0.00) * $scale, 2);
+                    $sikapKerjaVal = round((float)($calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00) * $scale, 2);
+                    $manMgtVal = $hasManMgt ? round((float)($calc['groups']['man_management']['weighted_score'] ?? 0.00) * $scale, 2) : null;
                 } else {
                     $totalNilaiVal = ($isDinilai && $cleanDocTotal !== null) ? $cleanDocTotal : null;
                     $hasilKerjaVal = null;
