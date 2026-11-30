@@ -1760,6 +1760,9 @@ class GoogleSyncService
                 || in_array((string)$nrp, ['268', '1237']);
             $isDivHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DIV')
                 || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DIVISION HEAD');
+            $isDeptHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DH')
+                || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DEPARTMENT HEAD')
+                || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DEPT HEAD');
             $isGol4Up = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']) || str_starts_with($kodeForm, '07-006');
             $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
 
@@ -1860,7 +1863,7 @@ class GoogleSyncService
             }
 
             $pkSect = '-';
-            if ($isSecretaryEmp || $isDivHeadSelf) {
+            if ($isSecretaryEmp || $isDivHeadSelf || $isDeptHeadSelf) {
                 $pkSect = '-';
             } elseif ($isKaryawan07006) {
                 if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {

@@ -9967,6 +9967,9 @@ class PenilaianController extends Controller
 
             $isKaryawan07006Form = ($kodeForm === '07-006-KARYAWAN');
             $isSectionHeadSelfForm = ($kodeForm === '07-006-SH');
+            $isDeptHeadSelfForm = (strtoupper(trim($kodeForm)) === '07-006-DH')
+                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DEPARTMENT HEAD')
+                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DEPT HEAD');
 
             // 1B. NILAI PK MANDIRI (Khusus Form 07-006 SH/DH/DIV atau Secretary yang mengisi evaluasi mandiri; 07-006-KARYAWAN & Direct Div Head tidak ada Mandiri)
             $pkMandiri = '-';
@@ -9982,7 +9985,7 @@ class PenilaianController extends Controller
 
             // 2. NILAI PK SECT (Section Head)
             $pkSection = '-';
-            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
+            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf || $isDeptHeadSelfForm) {
                 $pkSection = '-';
             } elseif ($isGol4UpForm) {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : (($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : []);
