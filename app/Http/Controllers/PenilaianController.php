@@ -9802,21 +9802,21 @@ class PenilaianController extends Controller
                 }
 
                 $grade = '-';
-                if ($isDinilai) {
+                if ($isDinilai || ($calc['grand_total'] ?? 0) > 0 || $cleanDocTotal !== null) {
                     // Only assign a grade when there is actual score data — never fallback to 'B'
                     $hasCalcScore = ($calc['grand_total'] ?? 0) > 0;
                     if ($isSecretaryEmp) {
                         $grade = ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : null)
                             ?? $cleanDockingFinal
                             ?? $cleanGradeOrig
-                            ?? '-';
+                            ?? ($cleanDocTotal !== null ? $this->calcService->scoreToGrade($cleanDocTotal) : '-');
                     } elseif ($filterAtasan === 'foreman') {
                         $grade = $cleanGradeOrig
-                            ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : '-');
+                            ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : ($cleanDocTotal !== null ? $this->calcService->scoreToGrade($cleanDocTotal) : '-'));
                     } else {
                         $grade = $cleanDockingFinal
                             ?? $cleanGradeOrig
-                            ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : '-');
+                            ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : ($cleanDocTotal !== null ? $this->calcService->scoreToGrade($cleanDocTotal) : '-'));
                     }
                 }
 
