@@ -4294,6 +4294,22 @@ class PenilaianController extends Controller
     }
 
     /**
+     * Get signed levels for a document, ignoring orphan signature rows whose user no longer exists.
+     */
+    private function getValidSignedLevels($dokumenId): array
+    {
+        if (empty($dokumenId)) {
+            return [];
+        }
+
+        return DB::table('tanda_tangan')
+            ->join('app_users', 'tanda_tangan.user_id', '=', 'app_users.id')
+            ->where('tanda_tangan.dokumen_id', $dokumenId)
+            ->pluck('tanda_tangan.level')
+            ->toArray();
+    }
+
+    /**
      * Determine whether the given user is currently authorized to evaluate/fill scores & comments for this document.
      */
     private function isUserTurnToEvaluate(User $user, array $dokumen, array $karyawan): bool
@@ -4330,7 +4346,7 @@ class PenilaianController extends Controller
                 return false;
             }
             if ($status !== 'revisi' && !empty($dokumen['id'])) {
-                $signedLevels = DB::table('tanda_tangan')->where('dokumen_id', $dokumen['id'])->pluck('level')->toArray();
+                $signedLevels = $this->getValidSignedLevels($dokumen['id']);
                 if (($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && in_array('div_head', $signedLevels) && $status === 'selesai') {
                     return false;
                 }
@@ -4347,7 +4363,7 @@ class PenilaianController extends Controller
                 return false;
             }
             if ($status !== 'revisi' && !empty($dokumen['id'])) {
-                $signedLevels = DB::table('tanda_tangan')->where('dokumen_id', $dokumen['id'])->pluck('level')->toArray();
+                $signedLevels = $this->getValidSignedLevels($dokumen['id']);
                 if ($user->isDepartmentHead() && in_array('dept_head', $signedLevels)) {
                     return false;
                 }
@@ -4368,7 +4384,7 @@ class PenilaianController extends Controller
         // periksa apakah user saat ini telah menandatangani di level perannya.
         // Jika sudah bertanda tangan, gilirannya telah selesai dan form terkunci (read-only).
         if ($status !== 'revisi' && !empty($dokumen['id'])) {
-            $signedLevels = DB::table('tanda_tangan')->where('dokumen_id', $dokumen['id'])->pluck('level')->toArray();
+            $signedLevels = $this->getValidSignedLevels($dokumen['id']);
             
             if ($user->isForeman()) {
                 if ($isSubordinate07006) {
