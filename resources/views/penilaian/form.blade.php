@@ -2312,132 +2312,152 @@
                         <div class="p-3 space-y-3.5">
                             
                             <!-- Option 1 -->
-                            <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="checkbox" 
-                                       id="potensi_1" 
-                                       name="pilihan_potensi" 
-                                       value="1" 
-                                       :checked="pilihanPotensi == 1"
-                                       @change="togglePilihanPotensi(1)"
-                                       {{ !$canEditIndikator ? 'disabled' : '' }}
-                                       class="sr-only peer">
-                                <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
-                                    <span x-show="pilihanPotensi == 1" class="font-black text-[11px]">✓</span>
-                                </span>
-                                <div class="flex-1">
-                                    <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
-                                        {{ $formSettings['opsi_potensi_1'] ?? 'Memenuhi standard untuk dipromosikan pada level diatasnya, saran pada posisi :' }}
+                            <div class="flex items-start gap-2">
+                                <label class="flex items-start gap-2 cursor-pointer group flex-1">
+                                    <input type="checkbox" 
+                                           id="potensi_1" 
+                                           name="pilihan_potensi" 
+                                           value="1" 
+                                           :checked="pilihanPotensi == 1"
+                                           @change="togglePilihanPotensi(1)"
+                                           {{ !$canEditIndikator ? 'disabled' : '' }}
+                                           class="sr-only">
+                                    <span :class="pilihanPotensi == 1 ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'"
+                                          class="w-3.5 h-3.5 border border-slate-900 flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5 transition-colors">
+                                        <span x-show="pilihanPotensi == 1" class="font-black text-[11px]">✓</span>
                                     </span>
-                                    @if($isGol4Up)
-                                    <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
-                                        能力が高く、今より上のレベルに上がれる。お勧めとなる職位は
-                                    </span>
-                                    @endif
-                                    <input type="text" 
-                                           name="catatan_potensi" 
-                                           x-model="catatanPotensi1"
-                                           @input="triggerAutoSaveIndikator()"
-                                           placeholder="Tuliskan saran posisi promosi..." 
-                                           {{ !$canEditIndikator ? 'readonly' : '' }}
-                                           class="w-full mt-1 border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
-                                </div>
-                            </label>
+                                    <div class="flex-1">
+                                        <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
+                                            {{ $formSettings['opsi_potensi_1'] ?? 'Memenuhi standard untuk dipromosikan pada level diatasnya, saran pada posisi :' }}
+                                        </span>
+                                        @if($isGol4Up)
+                                        <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
+                                            能力が高く、今より上のレベルに上がれる。お勧めとなる職位は
+                                        </span>
+                                        @endif
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="pl-5.5 -mt-2.5">
+                                <input type="text" 
+                                       name="catatan_potensi" 
+                                       x-model="catatanPotensi1"
+                                       @input="triggerAutoSaveIndikator()"
+                                       placeholder="Tuliskan saran posisi promosi..." 
+                                       {{ !$canEditIndikator ? 'readonly' : '' }}
+                                       class="w-full border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
+                            </div>
 
                             <!-- Option 2 -->
-                            <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="checkbox" 
-                                       id="potensi_2" 
-                                       name="pilihan_potensi" 
-                                       value="2" 
-                                       :checked="pilihanPotensi == 2"
-                                       @change="togglePilihanPotensi(2)"
-                                       {{ !$canEditIndikator ? 'disabled' : '' }}
-                                       class="sr-only peer">
-                                <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
-                                    <span x-show="pilihanPotensi == 2" class="font-black text-[11px]">✓</span>
-                                </span>
-                                <div class="flex-1">
-                                    <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
-                                        {{ $formSettings['opsi_potensi_2'] ?? 'Sesuai dengan posisi saat ini dan masih bisa dikembangkan dengan pengalaman dan pelatihan sesuai matriks.' }}
+                            <div class="flex items-start gap-2">
+                                <label class="flex items-start gap-2 cursor-pointer group flex-1">
+                                    <input type="checkbox" 
+                                           id="potensi_2" 
+                                           name="pilihan_potensi" 
+                                           value="2" 
+                                           :checked="pilihanPotensi == 2"
+                                           @change="togglePilihanPotensi(2)"
+                                           {{ !$canEditIndikator ? 'disabled' : '' }}
+                                           class="sr-only">
+                                    <span :class="pilihanPotensi == 2 ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'"
+                                          class="w-3.5 h-3.5 border border-slate-900 flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5 transition-colors">
+                                        <span x-show="pilihanPotensi == 2" class="font-black text-[11px]">✓</span>
                                     </span>
-                                    @if($isGol4Up)
-                                    <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
-                                        今の能力よりもまだ発展することがなるためトレーニングと経験を高める為に今のままでいい
-                                    </span>
-                                    @endif
-                                    <input type="text" 
-                                           name="catatan_2" 
-                                           x-model="catatanPotensi2"
-                                           @input="triggerAutoSaveIndikator()"
-                                           placeholder="Tuliskan catatan pelatihan / pengembangan..." 
-                                           {{ !$canEditIndikator ? 'readonly' : '' }}
-                                           class="w-full mt-1 border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
-                                </div>
-                            </label>
+                                    <div class="flex-1">
+                                        <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
+                                            {{ $formSettings['opsi_potensi_2'] ?? 'Sesuai dengan posisi saat ini dan masih bisa dikembangkan dengan pengalaman dan pelatihan sesuai matriks.' }}
+                                        </span>
+                                        @if($isGol4Up)
+                                        <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
+                                            今の能力よりもまだ発展することがなるためトレーニングと経験を高める為に今のままでいい
+                                        </span>
+                                        @endif
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="pl-5.5 -mt-2.5">
+                                <input type="text" 
+                                       name="catatan_2" 
+                                       x-model="catatanPotensi2"
+                                       @input="triggerAutoSaveIndikator()"
+                                       placeholder="Tuliskan catatan pelatihan / pengembangan..." 
+                                       {{ !$canEditIndikator ? 'readonly' : '' }}
+                                       class="w-full border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
+                            </div>
 
                             <!-- Option 3 -->
-                            <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="checkbox" 
-                                       id="potensi_3" 
-                                       name="pilihan_potensi" 
-                                       value="3" 
-                                       :checked="pilihanPotensi == 3"
-                                       @change="togglePilihanPotensi(3)"
-                                       {{ !$canEditIndikator ? 'disabled' : '' }}
-                                       class="sr-only peer">
-                                <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
-                                    <span x-show="pilihanPotensi == 3" class="font-black text-[11px]">✓</span>
-                                </span>
-                                <div class="flex-1">
-                                    <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
-                                        {{ $formSettings['opsi_potensi_3'] ?? 'Sesuai untuk posisi saat ini dan tidak bisa dikembangkan lagi, alasan :' }}
+                            <div class="flex items-start gap-2">
+                                <label class="flex items-start gap-2 cursor-pointer group flex-1">
+                                    <input type="checkbox" 
+                                           id="potensi_3" 
+                                           name="pilihan_potensi" 
+                                           value="3" 
+                                           :checked="pilihanPotensi == 3"
+                                           @change="togglePilihanPotensi(3)"
+                                           {{ !$canEditIndikator ? 'disabled' : '' }}
+                                           class="sr-only">
+                                    <span :class="pilihanPotensi == 3 ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'"
+                                          class="w-3.5 h-3.5 border border-slate-900 flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5 transition-colors">
+                                        <span x-show="pilihanPotensi == 3" class="font-black text-[11px]">✓</span>
                                     </span>
-                                    @if($isGol4Up)
-                                    <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
-                                        能力のキャパがマックスであり発揮する事は来ないので今のままで残す理由：
-                                    </span>
-                                    @endif
-                                    <input type="text" 
-                                           name="alasan_3" 
-                                           x-model="catatanPotensi3"
-                                           @input="triggerAutoSaveIndikator()"
-                                           placeholder="Tuliskan alasan..." 
-                                           {{ !$canEditIndikator ? 'readonly' : '' }}
-                                           class="w-full mt-1 border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
-                                </div>
-                            </label>
+                                    <div class="flex-1">
+                                        <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
+                                            {{ $formSettings['opsi_potensi_3'] ?? 'Sesuai untuk posisi saat ini dan tidak bisa dikembangkan lagi, alasan :' }}
+                                        </span>
+                                        @if($isGol4Up)
+                                        <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
+                                            能力のキャパがマックスであり発揮する事は来ないので今のままで残す理由：
+                                        </span>
+                                        @endif
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="pl-5.5 -mt-2.5">
+                                <input type="text" 
+                                       name="alasan_3" 
+                                       x-model="catatanPotensi3"
+                                       @input="triggerAutoSaveIndikator()"
+                                       placeholder="Tuliskan alasan..." 
+                                       {{ !$canEditIndikator ? 'readonly' : '' }}
+                                       class="w-full border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
+                            </div>
 
                             <!-- Option 4 -->
-                            <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="checkbox" 
-                                       id="potensi_4" 
-                                       name="pilihan_potensi" 
-                                       value="4" 
-                                       :checked="pilihanPotensi == 4"
-                                       @change="togglePilihanPotensi(4)"
-                                       {{ !$canEditIndikator ? 'disabled' : '' }}
-                                       class="sr-only peer">
-                                <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
-                                    <span x-show="pilihanPotensi == 4" class="font-black text-[11px]">✓</span>
-                                </span>
-                                <div class="flex-1">
-                                    <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
-                                        {{ $formSettings['opsi_potensi_4'] ?? 'Yang bersangkutan kurang sesuai dengan posisi saat ini, dengan alasan :' }}
+                            <div class="flex items-start gap-2">
+                                <label class="flex items-start gap-2 cursor-pointer group flex-1">
+                                    <input type="checkbox" 
+                                           id="potensi_4" 
+                                           name="pilihan_potensi" 
+                                           value="4" 
+                                           :checked="pilihanPotensi == 4"
+                                           @change="togglePilihanPotensi(4)"
+                                           {{ !$canEditIndikator ? 'disabled' : '' }}
+                                           class="sr-only">
+                                    <span :class="pilihanPotensi == 4 ? 'bg-slate-900 text-white' : 'bg-white text-slate-900'"
+                                          class="w-3.5 h-3.5 border border-slate-900 flex items-center justify-center font-bold text-[10px] flex-shrink-0 mt-0.5 transition-colors">
+                                        <span x-show="pilihanPotensi == 4" class="font-black text-[11px]">✓</span>
                                     </span>
-                                    @if($isGol4Up)
-                                    <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
-                                        現在の職位に合わない。その理由：
-                                    </span>
-                                    @endif
-                                    <input type="text" 
-                                           name="alasan_4" 
-                                           x-model="catatanPotensi4"
-                                           @input="triggerAutoSaveIndikator()"
-                                           placeholder="Tuliskan alasan..." 
-                                           {{ !$canEditIndikator ? 'readonly' : '' }}
-                                           class="w-full mt-1 border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
-                                </div>
-                            </label>
+                                    <div class="flex-1">
+                                        <span class="font-bold text-slate-900 text-[10.5px] block leading-tight">
+                                            {{ $formSettings['opsi_potensi_4'] ?? 'Yang bersangkutan kurang sesuai dengan posisi saat ini, dengan alasan :' }}
+                                        </span>
+                                        @if($isGol4Up)
+                                        <span class="text-[9.5px] text-slate-600 block leading-tight mt-0.5">
+                                            現在の職位に合わない。その理由：
+                                        </span>
+                                        @endif
+                                    </div>
+                                </label>
+                            </div>
+                            <div class="pl-5.5 -mt-2.5">
+                                <input type="text" 
+                                       name="alasan_4" 
+                                       x-model="catatanPotensi4"
+                                       @input="triggerAutoSaveIndikator()"
+                                       placeholder="Tuliskan alasan..." 
+                                       {{ !$canEditIndikator ? 'readonly' : '' }}
+                                       class="w-full border-b border-slate-900 focus:border-emerald-600 outline-none text-[11px] bg-transparent py-0.5 font-medium">
+                            </div>
 
                         </div>
                     </div>
