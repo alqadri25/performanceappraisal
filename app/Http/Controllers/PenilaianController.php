@@ -9982,7 +9982,7 @@ class PenilaianController extends Controller
 
             // 2. NILAI PK SECT (Section Head)
             $pkSection = '-';
-            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf || $isSectionHeadSelfForm) {
+            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkSection = '-';
             } elseif ($isGol4UpForm) {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : (($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : []);
