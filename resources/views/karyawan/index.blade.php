@@ -66,6 +66,7 @@
             </button>
             @endif
 
+            @if(!$user->isForeman() && !$user->isSectionHead())
             <!-- Refresh & Sinkron Data -->
             <a href="{{ route('karyawan.index', array_merge(request()->query(), ['sync' => 1])) }}"
                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-none bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-500 text-xs font-bold shadow-sm transition cursor-pointer"
@@ -75,6 +76,7 @@
                 </svg>
                 <span>{{ $user->isSuperadmin() ? 'Sinkron Sheet' : 'Refresh Data' }}</span>
             </a>
+            @endif
 
             <!-- Export -->
             <a href="{{ route('karyawan.export', request()->query()) }}"
