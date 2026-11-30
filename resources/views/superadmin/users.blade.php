@@ -109,6 +109,16 @@
             </p>
         </div>
         <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+            @if(auth()->user()->isSuperadmin())
+            <!-- Export Excel Manajemen Akun (Khusus Super Admin) -->
+            <a href="{{ route('superadmin.users.exportExcel', request()->query()) }}"
+               class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+               title="Download Excel Data Akun (NRP, Nama, Email, Password, Role, Division, Department)">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Export Excel</span>
+            </a>
+            @endif
+
             <!-- Upload Sheet Master Karyawan -->
             <button @click="showUploadModal = true" type="button" 
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer" 
@@ -673,7 +683,7 @@
                         <a href="{{ route('karyawan.template') }}" class="text-[11px] font-bold text-[#92302e] hover:underline">Download Template</a>
                     </div>
                     <div class="font-mono text-[10px] text-slate-600 bg-white p-2 border border-amber-100 overflow-x-auto whitespace-nowrap">
-                        NRP &bull; NAMA LENGKAP &bull; EMAIL &bull; PASSWORD &bull; ROLE / POSITION &bull; DIVISION &bull; DEPARTMENT (&plusmn; CODE BAGIAN, SECTION, START WORK, KJ, GOLONGAN)
+                        NO &bull; NRP &bull; NAMA LENGKAP &bull; EMAIL &bull; PASSWORD &bull; ROLE / POSISI &bull; DIVISION &bull; DEPARTMENT (&plusmn; CODE BAGIAN, SECTION, START WORK, KJ, GOLONGAN)
                     </div>
                     <ul class="list-disc pl-4 space-y-0.5 text-[11px] text-slate-600">
                         @if($isAdminRoute)

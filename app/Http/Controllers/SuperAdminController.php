@@ -164,69 +164,15 @@ class SuperAdminController extends Controller
             }
         }
 
-        $allUsers = User::orderBy('id', 'asc')->get();
-
-        // If logged-in user is not Super Admin (e.g. Admin), hide Super Admin accounts entirely
-        if (!$user->isSuperadmin()) {
-            $allUsers = $allUsers->reject(fn($u) => $u->isSuperadmin());
-        }
-
-        // Only display eligible accounts (Admin, Superadmin, HR, & active Leadership / Secretary)
-        // Also keeps accounts added in Manajemen Akun even before Master Karyawan is uploaded, without duplicates
-        $seenNrps = [];
-        $allUsers = $allUsers->filter(function ($u) use (&$seenNrps) {
-            if (!\App\Services\AccountSyncService::isUserEligibleForAccount($u)) {
-                return false;
-            }
-            $nrpKey = strtolower(trim((string)($u->nrp ?? '')));
-            if ($nrpKey !== '') {
-                if (isset($seenNrps[$nrpKey])) {
-                    return false;
-                }
-                $seenNrps[$nrpKey] = true;
-            }
-            return true;
-        })->values();
-
-        // Preload and resolve Division and Department for each user
-        $karyawanRows = DB::table('karyawan')->get()->keyBy(fn($k) => trim((string)$k->nrp));
-        $deptToDivMap = [
-            'PROD 1' => 'PRODUCTION A DIV',
-            'PROD 2' => 'PRODUCTION A DIV',
-            'PROD 3' => 'PRODUCTION A DIV',
-            'PROD 4' => 'PRODUCTION B DIV',
-            'PRODUCTION A DIV' => 'PRODUCTION A DIV',
-            'PRODUCTION B DIV' => 'PRODUCTION B DIV',
-        ];
-
-        foreach ($allUsers as $u) {
-            if ($u->isAdmin() || $u->isSuperadmin()) {
-                $u->resolved_division = 'ALL';
-                $u->resolved_department = 'ALL';
-            } else {
-                $emp = $karyawanRows->get(trim((string)$u->nrp));
-                $div = trim((string)($u->divisi ?? ''));
-                if ($div === '' || $div === '-' || $div === 'ALL') {
-                    $div = trim((string)($emp->division ?? ''));
-                }
-                if ($div === '' || $div === '-') {
-                    $empDept = trim((string)($emp->departemen ?? ''));
-                    $userDept = trim((string)($u->departemen ?? ''));
-                    $div = $deptToDivMap[$empDept] ?? ($deptToDivMap[$userDept] ?? '-');
-                }
-
-                $dept = trim((string)($u->departemen ?? ''));
-                if ($dept === '' || $dept === '-' || $dept === 'ALL') {
-                    $dept = trim((string)($emp->departemen ?? ''));
-                }
-                if ($dept === '' || $dept === '-') {
-                    $dept = '-';
-                }
-
-                $u->resolved_division = $div;
-                $u->resolved_department = $dept;
-            }
-        }
+        $userData = $this->buildFilteredUsersData($request, $user);
+        $allUsers = $userData['allUsers'];
+        $filteredUsers = $userData['filteredUsers'];
+        $karyawanRows = $userData['karyawanRows'];
+        $deptToDivMap = $userData['deptToDivMap'];
+        $counts = $userData['counts'];
+        $activeRole = $userData['activeRole'];
+        $search = $userData['search'];
+        $statusFilter = $userData['statusFilter'];
 
         // Curated login alias mapping for login access accounts (strictly real accounts)
         $loginAliases = [
@@ -254,58 +200,6 @@ class SuperAdminController extends Controller
             'ADM-002' => ['alias' => 'admin2@musashi.co.id', 'label' => 'Admin Operasional', 'scope' => 'Admin Operasional Sistem'],
             'SA-001' => ['alias' => 'superadmin@musashi.co.id', 'label' => 'Super Administrator', 'scope' => 'Hak Akses Penuh Sistem'],
         ];
-
-        // Filter role tab & dropdown
-        $rawRole = $request->input('role');
-        $activeRole = ($rawRole === null || $rawRole === '' || $rawRole === 'semua') ? 'semua' : trim($rawRole);
-        if (!$user->isSuperadmin() && $activeRole === 'superadmin') {
-            $activeRole = 'semua';
-        }
-        $search = trim($request->input('q', '') ?? '');
-        $statusFilter = trim($request->input('status', '') ?? '');
-
-        // Tab counts
-        $counts = [
-            'semua' => $allUsers->count(),
-            'superadmin' => $user->isSuperadmin() ? $allUsers->where('role', 'superadmin')->count() : 0,
-            'admin' => $allUsers->where('role', 'admin')->count(),
-            'foreman' => $allUsers->whereIn('role', ['foreman', 'ketua'])->count(),
-            'section_head' => $allUsers->where('role', 'section_head')->count(),
-            'dept_head' => $allUsers->whereIn('role', ['department_head', 'dept_head', 'secretary'])->count(),
-            'div_head' => $allUsers->whereIn('role', ['division_head', 'div_head'])->count(),
-        ];
-
-        $filteredUsers = $allUsers;
-
-        if ($activeRole !== 'semua') {
-            if ($activeRole === 'dept_head') {
-                $filteredUsers = $filteredUsers->whereIn('role', ['department_head', 'dept_head', 'secretary']);
-            } elseif ($activeRole === 'foreman') {
-                $filteredUsers = $filteredUsers->whereIn('role', ['foreman', 'ketua']);
-            } elseif ($activeRole === 'div_head') {
-                $filteredUsers = $filteredUsers->whereIn('role', ['division_head', 'div_head']);
-            } else {
-                $filteredUsers = $filteredUsers->where('role', $activeRole);
-            }
-        }
-
-        if ($search !== '') {
-            $filteredUsers = $filteredUsers->filter(function ($u) use ($search) {
-                return stripos($u->nama, $search) !== false
-                    || stripos($u->email, $search) !== false
-                    || stripos($u->nrp ?? '', $search) !== false
-                    || stripos($u->role ?? '', $search) !== false
-                    || stripos($u->roleLabel() ?? '', $search) !== false
-                    || stripos($u->departemen ?? '', $search) !== false
-                    || stripos($u->resolved_division ?? '', $search) !== false
-                    || stripos($u->resolved_department ?? '', $search) !== false;
-            });
-        }
-
-        if ($statusFilter !== '') {
-            $isAktif = ($statusFilter === 'aktif' ? 1 : 0);
-            $filteredUsers = $filteredUsers->where('aktif', $isAktif);
-        }
 
         $karyawanList = DB::table('karyawan')->get();
         $allDivisions = $karyawanList->pluck('division')->merge($allUsers->pluck('divisi'))->filter(fn($d) => !empty($d) && $d !== '-')->unique()->values()->toArray();
@@ -411,6 +305,232 @@ class SuperAdminController extends Controller
             'roleGroups'
         ))->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
           ->header('Pragma', 'no-cache');
+    }
+
+    /**
+     * Export Excel data Manajemen Akun (khusus Super Admin) dengan kolom:
+     * No, NRP, Nama Lengkap, Email, Password, Role / Posisi, Division, Department
+     */
+    public function exportUsersExcel(Request $request)
+    {
+        /** @var User $user */
+        $user = Auth::user();
+        if (!$user->isSuperadmin()) {
+            abort(403, 'Akses ekspor akun terbatas untuk Super Admin.');
+        }
+
+        $userData = $this->buildFilteredUsersData($request, $user);
+        $filteredUsers = $userData['filteredUsers']->values();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Manajemen Akun');
+
+        $headers = [
+            'No',
+            'NRP',
+            'Nama Lengkap',
+            'Email',
+            'Password',
+            'Role / Posisi',
+            'Division',
+            'Department',
+        ];
+
+        $sheet->fromArray($headers, null, 'A1');
+
+        $sheet->getStyle('A1:H1')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'color' => ['rgb' => 'FFFFFF'],
+                'size' => 11,
+            ],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '92302E'],
+            ],
+            'alignment' => [
+                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+            ],
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['rgb' => 'CBD5E1'],
+                ],
+            ],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(24);
+
+        $rowNum = 2;
+        foreach ($filteredUsers as $idx => $u) {
+            $sheet->setCellValue("A{$rowNum}", $idx + 1);
+            $sheet->setCellValueExplicit("B{$rowNum}", (string)($u->nrp ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$rowNum}", (string)($u->nama ?? ''));
+            $sheet->setCellValue("D{$rowNum}", (string)($u->email ?? ''));
+            $sheet->setCellValueExplicit("E{$rowNum}", (string)($u->password ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue("F{$rowNum}", (string)$u->roleLabel());
+            $sheet->setCellValue("G{$rowNum}", (string)$u->getDivisionName());
+            $sheet->setCellValue("H{$rowNum}", (string)$u->getDepartmentName());
+            $rowNum++;
+        }
+
+        $lastRow = max(1, $rowNum - 1);
+        $sheet->getStyle("A2:H{$lastRow}")->applyFromArray([
+            'borders' => [
+                'allBorders' => [
+                    'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                    'color' => ['rgb' => 'CBD5E1'],
+                ],
+            ],
+            'alignment' => [
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+        if ($lastRow >= 2) {
+            $sheet->getStyle("A2:A{$lastRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        }
+
+        foreach (range('A', 'H') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        $tempPath = tempnam(sys_get_temp_dir(), 'musashi_users_') . '.xlsx';
+        $writer->save($tempPath);
+
+        $fileName = 'Manajemen_Akun_Musashi_' . date('Ymd_His') . '.xlsx';
+
+        return response()->download($tempPath, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend(true);
+    }
+
+    /**
+     * Build eligible, deduplicated, and filtered users data for Manajemen Akun & Excel Export.
+     */
+    private function buildFilteredUsersData(Request $request, User $user): array
+    {
+        $allUsers = User::orderBy('id', 'asc')->get();
+
+        if (!$user->isSuperadmin()) {
+            $allUsers = $allUsers->reject(fn($u) => $u->isSuperadmin());
+        }
+
+        $seenNrps = [];
+        $allUsers = $allUsers->filter(function ($u) use (&$seenNrps) {
+            if (!\App\Services\AccountSyncService::isUserEligibleForAccount($u)) {
+                return false;
+            }
+            $nrpKey = strtolower(trim((string)($u->nrp ?? '')));
+            if ($nrpKey !== '') {
+                if (isset($seenNrps[$nrpKey])) {
+                    return false;
+                }
+                $seenNrps[$nrpKey] = true;
+            }
+            return true;
+        })->values();
+
+        $karyawanRows = DB::table('karyawan')->get()->keyBy(fn($k) => trim((string)$k->nrp));
+        $deptToDivMap = [
+            'PROD 1' => 'PRODUCTION A DIV',
+            'PROD 2' => 'PRODUCTION A DIV',
+            'PROD 3' => 'PRODUCTION A DIV',
+            'PROD 4' => 'PRODUCTION B DIV',
+            'PRODUCTION A DIV' => 'PRODUCTION A DIV',
+            'PRODUCTION B DIV' => 'PRODUCTION B DIV',
+        ];
+
+        foreach ($allUsers as $u) {
+            if ($u->isAdmin() || $u->isSuperadmin()) {
+                $u->resolved_division = 'ALL';
+                $u->resolved_department = 'ALL';
+            } else {
+                $emp = $karyawanRows->get(trim((string)$u->nrp));
+                $div = trim((string)($u->divisi ?? ''));
+                if ($div === '' || $div === '-' || $div === 'ALL') {
+                    $div = trim((string)($emp->division ?? ''));
+                }
+                if ($div === '' || $div === '-') {
+                    $empDept = trim((string)($emp->departemen ?? ''));
+                    $userDept = trim((string)($u->departemen ?? ''));
+                    $div = $deptToDivMap[$empDept] ?? ($deptToDivMap[$userDept] ?? '-');
+                }
+
+                $dept = trim((string)($u->departemen ?? ''));
+                if ($dept === '' || $dept === '-' || $dept === 'ALL') {
+                    $dept = trim((string)($emp->departemen ?? ''));
+                }
+                if ($dept === '' || $dept === '-') {
+                    $dept = '-';
+                }
+
+                $u->resolved_division = $div;
+                $u->resolved_department = $dept;
+            }
+        }
+
+        $rawRole = $request->input('role');
+        $activeRole = ($rawRole === null || $rawRole === '' || $rawRole === 'semua') ? 'semua' : trim($rawRole);
+        if (!$user->isSuperadmin() && $activeRole === 'superadmin') {
+            $activeRole = 'semua';
+        }
+        $search = trim($request->input('q', '') ?? '');
+        $statusFilter = trim($request->input('status', '') ?? '');
+
+        $counts = [
+            'semua' => $allUsers->count(),
+            'superadmin' => $user->isSuperadmin() ? $allUsers->where('role', 'superadmin')->count() : 0,
+            'admin' => $allUsers->where('role', 'admin')->count(),
+            'foreman' => $allUsers->whereIn('role', ['foreman', 'ketua'])->count(),
+            'section_head' => $allUsers->where('role', 'section_head')->count(),
+            'dept_head' => $allUsers->whereIn('role', ['department_head', 'dept_head', 'secretary'])->count(),
+            'div_head' => $allUsers->whereIn('role', ['division_head', 'div_head'])->count(),
+        ];
+
+        $filteredUsers = $allUsers;
+
+        if ($activeRole !== 'semua') {
+            if ($activeRole === 'dept_head') {
+                $filteredUsers = $filteredUsers->whereIn('role', ['department_head', 'dept_head', 'secretary']);
+            } elseif ($activeRole === 'foreman') {
+                $filteredUsers = $filteredUsers->whereIn('role', ['foreman', 'ketua']);
+            } elseif ($activeRole === 'div_head') {
+                $filteredUsers = $filteredUsers->whereIn('role', ['division_head', 'div_head']);
+            } else {
+                $filteredUsers = $filteredUsers->where('role', $activeRole);
+            }
+        }
+
+        if ($search !== '') {
+            $filteredUsers = $filteredUsers->filter(function ($u) use ($search) {
+                return stripos($u->nama, $search) !== false
+                    || stripos($u->email, $search) !== false
+                    || stripos($u->nrp ?? '', $search) !== false
+                    || stripos($u->role ?? '', $search) !== false
+                    || stripos($u->roleLabel() ?? '', $search) !== false
+                    || stripos($u->departemen ?? '', $search) !== false
+                    || stripos($u->resolved_division ?? '', $search) !== false
+                    || stripos($u->resolved_department ?? '', $search) !== false;
+            });
+        }
+
+        if ($statusFilter !== '') {
+            $isAktif = ($statusFilter === 'aktif' ? 1 : 0);
+            $filteredUsers = $filteredUsers->where('aktif', $isAktif);
+        }
+
+        return compact(
+            'allUsers',
+            'filteredUsers',
+            'karyawanRows',
+            'deptToDivMap',
+            'counts',
+            'activeRole',
+            'search',
+            'statusFilter'
+        );
     }
 
     /**

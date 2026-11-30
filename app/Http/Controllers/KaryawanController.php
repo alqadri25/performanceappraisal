@@ -2127,10 +2127,12 @@ class KaryawanController extends Controller
             // Resolve whether this employee/row is eligible for a login account
             $rawRoleLower = strtolower(trim((string)($ov['role'] ?? '')));
             $canonicalRole = match ($rawRoleLower) {
-                'dept_head', 'secretary' => 'department_head',
-                'div_head' => 'division_head',
-                'sechead' => 'section_head',
-                'ketua' => 'foreman',
+                'super admin', 'superadmin' => 'superadmin',
+                'admin penilaian', 'admin' => 'admin',
+                'dept_head', 'dept head', 'dept. head', 'department head', 'secretary', 'manager', 'manajer' => 'department_head',
+                'div_head', 'div head', 'div. head', 'division head' => 'division_head',
+                'sechead', 'sec head', 'section head' => 'section_head',
+                'ketua', 'foreman' => 'foreman',
                 default => $rawRoleLower,
             };
 
