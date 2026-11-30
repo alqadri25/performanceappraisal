@@ -3,14 +3,14 @@
  * GOOGLE APPS SCRIPT: PT MUSASHI AUTO PARTS INDONESIA
  * SISTEM PERFORMANCEAPPRAISAL & DIGITAL SIGNATURE PENILAIAN KARYAWAN
  * =========================================================================
- * Tautan Spreadsheet ID : 14-xI_m24eXSj1L2aiX_gytMWrrS9HnjH5HzcRgWV_9g
- * Tautan Drive Folder ID : 1zB2loWV14fCpLWMCnNiEa4dVKAvhLZYE
+ * Tautan Spreadsheet ID : 10n2QkukoSHqnb033HZeq4BZ3xBeojHxYRY5fIZ3CUfg
+ * Tautan Drive Folder ID : 1RPbFQf5DtKr9FNFkycWyjBJOZt2u8icd
  * =========================================================================
  */
 
 var CONFIG = {
-  SPREADSHEET_ID: '14-xI_m24eXSj1L2aiX_gytMWrrS9HnjH5HzcRgWV_9g',
-  DRIVE_FOLDER_ID: '1zB2loWV14fCpLWMCnNiEa4dVKAvhLZYE',
+  SPREADSHEET_ID: '10n2QkukoSHqnb033HZeq4BZ3xBeojHxYRY5fIZ3CUfg',
+  DRIVE_FOLDER_ID: '1RPbFQf5DtKr9FNFkycWyjBJOZt2u8icd',
   get DEFAULT_YEAR() {
     return String(new Date().getFullYear());
   },

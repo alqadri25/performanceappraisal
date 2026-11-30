@@ -17,9 +17,9 @@ class GoogleSyncService
     /**
      * Default Fallback Configs (Terkoneksi ke Google Spreadsheet & Drive Resmi PT Musashi)
      */
-    public const DEFAULT_SPREADSHEET_ID = '14-xI_m24eXSj1L2aiX_gytMWrrS9HnjH5HzcRgWV_9g';
-    public const DEFAULT_DRIVE_FOLDER_ID = '1zB2loWV14fCpLWMCnNiEa4dVKAvhLZYE';
-    public const DEFAULT_APPSCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyHVYf6nKFM7Joyfl0sQpNHjCMegbBVAV9BvDor0Mz9mDyl40SkQ8K_uv4UMrQulmQL/exec';
+    public const DEFAULT_SPREADSHEET_ID = '10n2QkukoSHqnb033HZeq4BZ3xBeojHxYRY5fIZ3CUfg';
+    public const DEFAULT_DRIVE_FOLDER_ID = '1RPbFQf5DtKr9FNFkycWyjBJOZt2u8icd';
+    public const DEFAULT_APPSCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx51oSB7_8EareY0ClKVB7THvWRwyKG-bER5dqvFi9_1mlwKWJqUPNrsgaul7s3MTn2/exec';
 
     /**
      * Extract ID from Google Sheets URL or raw ID

@@ -11,11 +11,11 @@ return [
     |
     */
 
-    'spreadsheet_id' => env('GOOGLE_SPREADSHEET_ID', '14-xI_m24eXSj1L2aiX_gytMWrrS9HnjH5HzcRgWV_9g'),
+    'spreadsheet_id' => env('GOOGLE_SPREADSHEET_ID', '10n2QkukoSHqnb033HZeq4BZ3xBeojHxYRY5fIZ3CUfg'),
 
-    'drive_folder_id' => env('GOOGLE_DRIVE_FOLDER_ID', '1zB2loWV14fCpLWMCnNiEa4dVKAvhLZYE'),
+    'drive_folder_id' => env('GOOGLE_DRIVE_FOLDER_ID', '1RPbFQf5DtKr9FNFkycWyjBJOZt2u8icd'),
 
-    'appscript_url' => env('GOOGLE_APPSCRIPT_URL', 'https://script.google.com/macros/s/AKfycbyHVYf6nKFM7Joyfl0sQpNHjCMegbBVAV9BvDor0Mz9mDyl40SkQ8K_uv4UMrQulmQL/exec'),
+    'appscript_url' => env('GOOGLE_APPSCRIPT_URL', 'https://script.google.com/macros/s/AKfycbx51oSB7_8EareY0ClKVB7THvWRwyKG-bER5dqvFi9_1mlwKWJqUPNrsgaul7s3MTn2/exec'),
 
     'service_account_path' => env('GOOGLE_SERVICE_ACCOUNT_JSON', storage_path('app/google-service-account.json')),
 
