@@ -1893,13 +1893,9 @@ class GoogleSyncService
                 ? ($doc->docking_div ?? $doc->docking_final ?? (($isSecretaryEmp || $isDivHeadSelf) ? ($pkMandiri !== '-' ? $pkMandiri : ($doc->grade_original ?? '-')) : $pkDept))
                 : '-';
 
-            if ($isSecretaryEmp) {
-                $pkFinal = ($status === 'selesai')
-                    ? ($doc->docking_final ?? ($pkDiv !== '-' ? $pkDiv : ($doc->grade_original ?? '-')))
-                    : '-';
-            } else {
-                $pkFinal = $doc->docking_final ?? ($status === 'selesai' ? ($pkDiv !== '-' ? $pkDiv : $pkDept) : ($pkDept !== '-' ? $pkDept : ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : ($pkForeman !== '-' ? $pkForeman : '-')))));
-            }
+            $pkFinal = ($status === 'selesai')
+                ? ($doc->docking_final ?? ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : ($pkMandiri !== '-' ? $pkMandiri : '-'))))
+                : '-';
             if (empty($pkFinal)) {
                 $pkFinal = '-';
             }
