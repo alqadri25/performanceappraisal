@@ -9570,8 +9570,9 @@ class PenilaianController extends Controller
             $docId = $doc['id'] ?? null;
             $kodeForm = self::determineKodeForm($k);
             $status = $doc['status'] ?? 'belum_ada';
-
-            $hasManMgt = in_array($kodeForm, ['07-003', '07-004', '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-SECRETARY', '07-006-DIRECT']);
+            $cleanDockingFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : null;
+            $cleanGradeOrig = (!empty($doc['grade_original']) && $doc['grade_original'] !== '-') ? $doc['grade_original'] : null;
+            $cleanDocTotal = (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) ? (float)$doc['total_nilai'] : null;
 
             if ($user->isForeman()) {
                 // When logged in as Foreman: ALWAYS pull the Foreman's evaluation data and scores!
@@ -9624,20 +9625,22 @@ class PenilaianController extends Controller
                 $prosesKerjaVal = null;
                 $sikapKerjaVal = null;
                 $manMgtVal = null;
+                $hasManMgt = isset($calc['groups']['man_management']);
 
                 if ($isDinilai) {
                     $grade = ($calc['grand_total'] > 0)
                         ? $this->calcService->scoreToGrade($calc['grand_total'])
-                        : ($doc['grade_original'] ?? $doc['docking_final'] ?? '-');
+                        : ($cleanGradeOrig ?? $cleanDockingFinal ?? '-');
+                }
 
-                    $totalNilaiVal = ($calc['grand_total'] > 0)
-                        ? (float)$calc['grand_total']
-                        : (($doc['total_nilai'] ?? 0) > 0 ? (float)$doc['total_nilai'] : null);
-
-                    $hasilKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00) : null;
-                    $prosesKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['proses_kerja']['weighted_score'] ?? 0.00) : null;
-                    $sikapKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00) : null;
-                    $manMgtVal = ($hasManMgt && $calc['grand_total'] > 0) ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                if (($calc['grand_total'] ?? 0) > 0) {
+                    $totalNilaiVal = (float)$calc['grand_total'];
+                    $hasilKerjaVal = $calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00;
+                    $prosesKerjaVal = $calc['groups']['proses_kerja']['weighted_score'] ?? 0.00;
+                    $sikapKerjaVal = $calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00;
+                    $manMgtVal = $hasManMgt ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                } elseif ($isDinilai && $cleanDocTotal !== null) {
+                    $totalNilaiVal = $cleanDocTotal;
                 }
             } elseif ($isSectionHeadWithoutForeman) {
                 // Section Head without foreman: Pull Section Head's evaluation data and scores
@@ -9691,20 +9694,22 @@ class PenilaianController extends Controller
                 $prosesKerjaVal = null;
                 $sikapKerjaVal = null;
                 $manMgtVal = null;
+                $hasManMgt = isset($calc['groups']['man_management']);
 
                 if ($isDinilai) {
                     $grade = ($calc['grand_total'] > 0)
                         ? $this->calcService->scoreToGrade($calc['grand_total'])
-                        : ($doc['docking_final'] ?? $doc['grade_original'] ?? '-');
+                        : ($cleanDockingFinal ?? $cleanGradeOrig ?? '-');
+                }
 
-                    $totalNilaiVal = ($calc['grand_total'] > 0)
-                        ? (float)$calc['grand_total']
-                        : (($doc['total_nilai'] ?? 0) > 0 ? (float)$doc['total_nilai'] : null);
-
-                    $hasilKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00) : null;
-                    $prosesKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['proses_kerja']['weighted_score'] ?? 0.00) : null;
-                    $sikapKerjaVal = ($calc['grand_total'] > 0) ? ($calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00) : null;
-                    $manMgtVal = ($hasManMgt && $calc['grand_total'] > 0) ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                if (($calc['grand_total'] ?? 0) > 0) {
+                    $totalNilaiVal = (float)$calc['grand_total'];
+                    $hasilKerjaVal = $calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00;
+                    $prosesKerjaVal = $calc['groups']['proses_kerja']['weighted_score'] ?? 0.00;
+                    $sikapKerjaVal = $calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00;
+                    $manMgtVal = $hasManMgt ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                } elseif ($isDinilai && $cleanDocTotal !== null) {
+                    $totalNilaiVal = $cleanDocTotal;
                 }
             } else {
                 $isGol4UpForm = self::isForm07006($kodeForm);
@@ -9716,15 +9721,18 @@ class PenilaianController extends Controller
                     } else {
                         $isDivUserTmp = $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']);
                         $isDirectDivTmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
-                        if ($isDivUserTmp || $isDirectDivTmp) {
-                            $scores = $nilaiByDoc[$docId]['div_head']
-                                ?? $nilaiByDoc[$docId]['dept_head']
-                                ?? $nilaiByDoc[$docId]['section_head']
-                                ?? (($isGol4UpForm || !empty($k['nrp_foreman'])) ? ($nilaiByDoc[$docId]['foreman'] ?? []) : []);
+                        $isSystemViewerTmp = $user->isAdmin() || $user->isSuperadmin() || $user->isHr();
+                        $docNilai = $nilaiByDoc[$docId];
+                        if ($isDivUserTmp || $isDirectDivTmp || $isSystemViewerTmp) {
+                            $levelOrder = ['div_head', 'dept_head', 'section_head', 'foreman'];
                         } else {
-                            $scores = $nilaiByDoc[$docId]['dept_head']
-                                ?? $nilaiByDoc[$docId]['section_head']
-                                ?? (($isGol4UpForm || !empty($k['nrp_foreman'])) ? ($nilaiByDoc[$docId]['foreman'] ?? []) : []);
+                            $levelOrder = ['dept_head', 'section_head', 'foreman'];
+                        }
+                        foreach ($levelOrder as $lvlKey) {
+                            if (!empty($docNilai[$lvlKey])) {
+                                $scores = $docNilai[$lvlKey];
+                                break;
+                            }
                         }
                     }
                 }
@@ -9784,18 +9792,17 @@ class PenilaianController extends Controller
                 if ($isDinilai) {
                     // Only assign a grade when there is actual score data — never fallback to 'B'
                     $hasCalcScore = ($calc['grand_total'] ?? 0) > 0;
-                    $hasDocGrade = !empty($doc['docking_final']) || !empty($doc['grade_original']);
                     if ($isSecretaryEmp) {
                         $grade = ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : null)
-                            ?? $doc['docking_final']
-                            ?? $doc['grade_original']
+                            ?? $cleanDockingFinal
+                            ?? $cleanGradeOrig
                             ?? '-';
                     } elseif ($filterAtasan === 'foreman') {
-                        $grade = $doc['grade_original']
+                        $grade = $cleanGradeOrig
                             ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : '-');
                     } else {
-                        $grade = $doc['docking_final']
-                            ?? $doc['grade_original']
+                        $grade = $cleanDockingFinal
+                            ?? $cleanGradeOrig
                             ?? ($hasCalcScore ? $this->calcService->scoreToGrade($calc['grand_total']) : '-');
                     }
                 }
@@ -9803,17 +9810,25 @@ class PenilaianController extends Controller
                 $isDeptDinilaiEmp = !empty($doc) && in_array($status, ['menunggu_div_head', 'selesai'], true);
                 $deptGradeEmp = '-';
                 if ($isDeptDinilaiEmp) {
-                    $deptGradeEmp = $doc['docking_final']
-                        ?? ($calc['grand_total'] > 0 ? $this->calcService->scoreToGrade($calc['grand_total']) : ($doc['grade_original'] ?? '-'));
+                    $deptGradeEmp = $cleanDockingFinal
+                        ?? (($calc['grand_total'] ?? 0) > 0 ? $this->calcService->scoreToGrade($calc['grand_total']) : ($cleanGradeOrig ?? '-'));
                 }
 
-                // Populate numeric values when actual scores exist and document has been evaluated
-                $hasActualValues = (($calc['grand_total'] ?? 0) > 0 || ($doc['total_nilai'] ?? 0) > 0);
-                $totalNilaiVal = ($isDinilai && $hasActualValues) ? (float)($doc['total_nilai'] ?? $calc['grand_total']) : null;
-                $hasilKerjaVal = ($isDinilai && ($calc['grand_total'] ?? 0) > 0) ? ($calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00) : null;
-                $prosesKerjaVal = ($isDinilai && ($calc['grand_total'] ?? 0) > 0) ? ($calc['groups']['proses_kerja']['weighted_score'] ?? 0.00) : null;
-                $sikapKerjaVal = ($isDinilai && ($calc['grand_total'] ?? 0) > 0) ? ($calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00) : null;
-                $manMgtVal = ($isDinilai && $hasManMgt && ($calc['grand_total'] ?? 0) > 0) ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                // Populate numeric values whenever actual scores exist in nilai (or stored total_nilai when evaluated)
+                $hasManMgt = isset($calc['groups']['man_management']);
+                if (($calc['grand_total'] ?? 0) > 0) {
+                    $totalNilaiVal = (float)$calc['grand_total'];
+                    $hasilKerjaVal = $calc['groups']['hasil_kerja']['weighted_score'] ?? 0.00;
+                    $prosesKerjaVal = $calc['groups']['proses_kerja']['weighted_score'] ?? 0.00;
+                    $sikapKerjaVal = $calc['groups']['sikap_kerja']['weighted_score'] ?? 0.00;
+                    $manMgtVal = $hasManMgt ? ($calc['groups']['man_management']['weighted_score'] ?? 0.00) : null;
+                } else {
+                    $totalNilaiVal = ($isDinilai && $cleanDocTotal !== null) ? $cleanDocTotal : null;
+                    $hasilKerjaVal = null;
+                    $prosesKerjaVal = null;
+                    $sikapKerjaVal = null;
+                    $manMgtVal = null;
+                }
             }
 
             if ($filterGrade && strtoupper($filterGrade) !== 'SEMUA') {
