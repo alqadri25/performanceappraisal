@@ -1728,28 +1728,32 @@ class GoogleSyncService
             $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
 
             // Filter & pilih activeCalc sesuai scope sheet
+            $cleanTotalForScope = (!empty($doc->total_nilai) && (float)$doc->total_nilai > 0) ? (float)$doc->total_nilai : 0.0;
             if ($scope === 'foreman') {
                 $isForemanTarget = !$isGol4Up && !$isSecretaryEmp;
                 $activeCalc = $isForemanTarget ? $calcForeman : null;
-                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($isForemanTarget && $cleanTotalForScope > 0 && in_array($status, ['menunggu_section_head', 'menunggu_dept_head', 'menunggu_div_head', 'selesai']))) {
                     continue;
                 }
             } elseif ($scope === 'section_head') {
                 $isSectMandiri = ($kodeForm === '07-006-SH');
-                $activeCalc = $calcSect ?: ($isSectMandiri ? $calcForeman : null);
-                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                $passedSect = !$isSecretaryEmp && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']);
+                $activeCalc = $calcSect ?: (($isSectMandiri || $passedSect) ? ($calcForeman ?: $calcDept) : null);
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedSect && $cleanTotalForScope > 0)) {
                     continue;
                 }
             } elseif ($scope === 'department_head') {
                 $isDeptMandiri = ($kodeForm === '07-006-DH');
-                $activeCalc = $calcDept ?: ($isDeptMandiri ? $calcForeman : null);
-                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                $passedDept = !$isSecretaryEmp && in_array($status, ['menunggu_div_head', 'selesai']);
+                $activeCalc = $calcDept ?: ($isDeptMandiri ? $calcForeman : ($passedDept ? ($calcSect ?: $calcForeman) : null));
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedDept && $cleanTotalForScope > 0)) {
                     continue;
                 }
             } elseif ($scope === 'division_head') {
                 $isDivMandiri = ($kodeForm === '07-006-DIV');
-                $activeCalc = $calcDiv ?: ($isDivMandiri ? ($calcDept ?: $calcForeman) : null);
-                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                $passedDiv = ($status === 'selesai');
+                $activeCalc = $calcDiv ?: ($isDivMandiri ? ($calcDept ?: $calcForeman) : ($passedDiv ? ($calcDept ?: ($calcSect ?: $calcForeman)) : null));
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedDiv && $cleanTotalForScope > 0)) {
                     continue;
                 }
             } elseif ($scope === 'secretary') {
@@ -1757,7 +1761,7 @@ class GoogleSyncService
                     continue;
                 }
                 $activeCalc = $calcDiv ?: ($calcDept ?: ($calcSect ?: $calcForeman));
-                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && $cleanTotalForScope <= 0) {
                     continue;
                 }
             } else {
