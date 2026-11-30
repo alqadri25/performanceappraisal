@@ -1921,6 +1921,54 @@ class GoogleSyncService
     }
 
     /**
+     * Fetch rows from a Dokumen_Dinilai* sheet in Google Spreadsheet (cached 60s) keyed by NRP
+     * as a fallback for /laporan when local nilai rows are missing.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fetchDokumenDinilaiFallbackByNrp(string $sheetName, bool $forceRefresh = false): array
+    {
+        $cacheKey = 'sheet_dinilai_fallback_' . md5($sheetName);
+        if ($forceRefresh) {
+            Cache::forget($cacheKey);
+        }
+
+        return Cache::remember($cacheKey, 60, function () use ($sheetName) {
+            $config = self::getConfig();
+            $appscriptUrl = $config['appscript_url'] ?? '';
+            if (empty($appscriptUrl) || !filter_var($appscriptUrl, FILTER_VALIDATE_URL)) {
+                return [];
+            }
+
+            try {
+                $response = Http::timeout(6)->withoutVerifying()->get($appscriptUrl, [
+                    'action' => 'get_table',
+                    'table' => $sheetName,
+                ]);
+                if (!$response->successful()) {
+                    return [];
+                }
+                $json = $response->json();
+                if (($json['status'] ?? '') !== 'success' || !is_array($json['data'] ?? null)) {
+                    return [];
+                }
+
+                $byNrp = [];
+                foreach ($json['data'] as $row) {
+                    $nrp = trim((string)($row['NRP'] ?? $row['nrp'] ?? ''));
+                    if ($nrp !== '') {
+                        $byNrp[$nrp] = $row;
+                    }
+                }
+                return $byNrp;
+            } catch (\Throwable $e) {
+                Log::warning("Fallback read failed for sheet '{$sheetName}': " . $e->getMessage());
+                return [];
+            }
+        });
+    }
+
+    /**
      * Build rows for Target_Pemantauan sheet matching the exact web monitoring table
      */
     public static function buildTargetPemantauanRows(): array

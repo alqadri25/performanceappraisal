@@ -10055,6 +10055,66 @@ class PenilaianController extends Controller
             ];
         }
 
+        // Fallback ke Google Spreadsheet (Dokumen_Dinilai_*) bila ada baris yang belum memiliki detail tabel nilai lokal
+        $hasMissingGroupScores = false;
+        foreach ($employeeRows as $er) {
+            if ($er['hasil_kerja_bobot'] === null) {
+                $hasMissingGroupScores = true;
+                break;
+            }
+        }
+        if ($hasMissingGroupScores && !empty($employeeRows)) {
+            $fallbackSheet = match (true) {
+                $user->isForeman() => 'Dokumen_Dinilai_Foreman',
+                $user->isSectionHead() => 'Dokumen_Dinilai_SectionHead',
+                $user->isDepartmentHead() => 'Dokumen_Dinilai_DepartmentHead',
+                $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']) => 'Dokumen_Dinilai_DivisionHead',
+                $user->isSecretary() => 'Dokumen_Dinilai_Secretary',
+                default => 'Dokumen_Dinilai',
+            };
+            $fallbackByNrp = \App\Services\GoogleSyncService::fetchDokumenDinilaiFallbackByNrp(
+                $fallbackSheet,
+                $request->boolean('sync') || $request->boolean('refresh')
+            );
+            if (!empty($fallbackByNrp)) {
+                $parseNum = static function ($val): ?float {
+                    if ($val === null || $val === '' || $val === '-') {
+                        return null;
+                    }
+                    $str = str_replace(',', '.', trim((string)$val));
+                    return is_numeric($str) ? (float)$str : null;
+                };
+                foreach ($employeeRows as &$er) {
+                    if ($er['hasil_kerja_bobot'] !== null) {
+                        continue;
+                    }
+                    $fb = $fallbackByNrp[trim((string)$er['nrp'])] ?? null;
+                    if (!$fb) {
+                        continue;
+                    }
+                    $fbHasil = $parseNum($fb['Hasil Kerja'] ?? null);
+                    $fbProses = $parseNum($fb['Proses Kerja'] ?? null);
+                    $fbSikap = $parseNum($fb['Sikap Kerja'] ?? null);
+                    $fbManMgt = $parseNum($fb['Man Management'] ?? null);
+                    $fbTotal = $parseNum($fb['Total Nilai'] ?? null);
+                    if ($fbHasil !== null) $er['hasil_kerja_bobot'] = $fbHasil;
+                    if ($fbProses !== null) $er['proses_kerja_bobot'] = $fbProses;
+                    if ($fbSikap !== null) $er['sikap_kerja_bobot'] = $fbSikap;
+                    if ($fbManMgt !== null) $er['man_management_bobot'] = $fbManMgt;
+                    if ($er['total_nilai'] === null && $fbTotal !== null && $fbTotal > 0) {
+                        $er['total_nilai'] = $fbTotal;
+                    }
+                    if ($fbHasil !== null || ($fbTotal !== null && $fbTotal > 0)) {
+                        $er['has_score'] = true;
+                        if ($er['grade'] === '-' && $fbTotal !== null && $fbTotal > 0) {
+                            $er['grade'] = $this->calcService->scoreToGrade($fbTotal);
+                        }
+                    }
+                }
+                unset($er);
+            }
+        }
+
         // Urutkan baris karyawan agar yang sudah memiliki isi nilai penilaian tampil di paling atas
         usort($employeeRows, function ($a, $b) {
             $aHas = !empty($a['has_score']);
