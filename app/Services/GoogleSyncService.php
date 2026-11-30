@@ -524,6 +524,11 @@ class GoogleSyncService
             'pengaturan' => $pengaturanData,
             'kuota_departemen' => $kuotaData,
             'Dokumen_Dinilai' => $dokumenDinilaiData,
+            'Dokumen_Dinilai_Foreman' => self::buildDokumenDinilaiRows('foreman'),
+            'Dokumen_Dinilai_SectionHead' => self::buildDokumenDinilaiRows('section_head'),
+            'Dokumen_Dinilai_DepartmentHead' => self::buildDokumenDinilaiRows('department_head'),
+            'Dokumen_Dinilai_DivisionHead' => self::buildDokumenDinilaiRows('division_head'),
+            'Dokumen_Dinilai_Secretary' => self::buildDokumenDinilaiRows('secretary'),
             'Target_Pemantauan' => $targetPemantauanData,
             'audit_log' => $auditData,
         ];
@@ -594,7 +599,12 @@ class GoogleSyncService
             'kuota_departemen' => [
                 'id', 'departemen', 'grade_s_max', 'grade_a_max', 'grade_b_max', 'grade_c_max', 'grade_k_max'
             ],
-            'Dokumen_Dinilai' => [
+            'Dokumen_Dinilai',
+            'Dokumen_Dinilai_Foreman',
+            'Dokumen_Dinilai_SectionHead',
+            'Dokumen_Dinilai_DepartmentHead',
+            'Dokumen_Dinilai_DivisionHead',
+            'Dokumen_Dinilai_Secretary' => [
                 'NRP', 'NAMA', 'NAMA BAGIAN', 'SECTION', 'DEPARTMENT', 'DIVISION', 'POSITION', 'START WORK', 'KJ', 'GOLONGAN', 'Hasil Kerja', 'Proses Kerja', 'Sikap Kerja', 'Man Management', 'Total Nilai', 'NILAI PK Foreman (Jika Ada)', 'NILAI PK MANDIRI', 'NILAI PK SECT', 'NILAI PK DEPT', 'NILAI PK DIV', 'NILAI PK FINAL'
             ],
             'Target_Pemantauan' => [
@@ -622,9 +632,19 @@ class GoogleSyncService
             return ['success' => false, 'message' => 'Apps Script Web App URL tidak terkonfigurasi.'];
         }
 
-        // Pastikan Dokumen_Dinilai, Target_Pemantauan, dan TARGETDIVISION selalu ikut tersinkronisasi bila karyawan atau dokumen diperbarui / dihapus
-        if (in_array('karyawan', $tables) || in_array('dokumen', $tables)) {
+        // Pastikan Dokumen_Dinilai (+ per-role sheets), Target_Pemantauan, dan TARGETDIVISION selalu ikut tersinkronisasi bila karyawan, dokumen, atau nilai diperbarui
+        $dokumenDinilaiRoleSheets = [
+            'Dokumen_Dinilai_Foreman' => 'foreman',
+            'Dokumen_Dinilai_SectionHead' => 'section_head',
+            'Dokumen_Dinilai_DepartmentHead' => 'department_head',
+            'Dokumen_Dinilai_DivisionHead' => 'division_head',
+            'Dokumen_Dinilai_Secretary' => 'secretary',
+        ];
+        if (in_array('karyawan', $tables) || in_array('dokumen', $tables) || in_array('nilai', $tables) || in_array('Dokumen_Dinilai', $tables)) {
             if (!in_array('Dokumen_Dinilai', $tables)) $tables[] = 'Dokumen_Dinilai';
+            foreach (array_keys($dokumenDinilaiRoleSheets) as $roleSheet) {
+                if (!in_array($roleSheet, $tables)) $tables[] = $roleSheet;
+            }
             if (!in_array('Target_Pemantauan', $tables)) $tables[] = 'Target_Pemantauan';
             if (!in_array('TARGETDIVISION', $tables)) $tables[] = 'TARGETDIVISION';
         }
@@ -640,6 +660,8 @@ class GoogleSyncService
             $rows = [];
             if ($table === 'Dokumen_Dinilai') {
                 $rows = self::buildDokumenDinilaiRows();
+            } elseif (isset($dokumenDinilaiRoleSheets[$table])) {
+                $rows = self::buildDokumenDinilaiRows($dokumenDinilaiRoleSheets[$table]);
             } elseif ($table === 'Target_Pemantauan') {
                 $rows = self::buildTargetPemantauanRows();
             } elseif ($table === 'TARGETDIVISION') {
@@ -674,7 +696,7 @@ class GoogleSyncService
             if (empty($rows)) {
                 $emptyHeaders = self::getStandardHeaders($table);
                 $keyCol = match($table) {
-                    'karyawan', 'Dokumen_Dinilai', 'Master Tanda Tangan' => 'nrp',
+                    'karyawan', 'Dokumen_Dinilai', 'Dokumen_Dinilai_Foreman', 'Dokumen_Dinilai_SectionHead', 'Dokumen_Dinilai_DepartmentHead', 'Dokumen_Dinilai_DivisionHead', 'Dokumen_Dinilai_Secretary', 'Master Tanda Tangan' => 'nrp',
                     'Target_Pemantauan' => 'Department',
                     'dokumen', 'kuota_departemen', 'periode' => 'id',
                     'nilai', 'indikator', 'tanda_tangan' => 'dokumen_id',
@@ -1658,9 +1680,12 @@ class GoogleSyncService
     }
 
     /**
-     * Build formatted rows for sheet Dokumen_Dinilai matching web /laporan table
+     * Build formatted rows for sheet Dokumen_Dinilai (or role-specific Dokumen_Dinilai_* sheets)
+     * matching web /laporan table.
+     *
+     * @param string|null $scope null (final/highest), 'foreman', 'section_head', 'department_head', 'division_head', 'secretary'
      */
-    public static function buildDokumenDinilaiRows(): array
+    public static function buildDokumenDinilaiRows(?string $scope = null): array
     {
         $calcService = new AppraisalCalculationService();
         $karyawans = DB::table('karyawan')->get();
@@ -1669,11 +1694,11 @@ class GoogleSyncService
 
         $nilaiByDoc = [];
         foreach ($allNilai as $n) {
-            $docId = $n->dokumen_id ?? null;
-            $lvl = $n->level ?? 'foreman';
-            $aspek = $n->aspek_kode ?? '';
+            $docId = (int)($n->dokumen_id ?? 0);
+            $lvl = strtolower(trim((string)($n->level ?? 'foreman')));
+            $aspek = trim((string)($n->aspek_kode ?? ''));
             $skor = (float)($n->skor ?? 0);
-            if ($docId && $aspek) {
+            if ($docId > 0 && $aspek !== '' && $skor > 0) {
                 $nilaiByDoc[$docId][$lvl][$aspek] = $skor;
             }
         }
@@ -1682,49 +1707,89 @@ class GoogleSyncService
         foreach ($karyawans as $k) {
             $nrp = (string)($k->nrp ?? '');
             $doc = $documents->get($nrp);
-            $docId = $doc->id ?? null;
+            $docId = isset($doc->id) ? (int)$doc->id : null;
             $kodeForm = $doc->kode_form ?? '07-001';
             $status = $doc->status ?? 'belum_ada';
 
-            // Ambil skor penilaian dari evaluator tertinggi yang sudah menilai
-            $scoresForeman = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
-            $scoresSect = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
-            $scoresDept = ($docId && isset($nilaiByDoc[$docId]['dept_head'])) ? $nilaiByDoc[$docId]['dept_head'] : [];
+            // Ambil skor penilaian dari semua level yang tersedia
+            $scoresForeman = ($docId && !empty($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
+            $scoresSect = ($docId && !empty($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
+            $scoresDept = ($docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? $nilaiByDoc[$docId]['dept_head'] : [];
+            $scoresDiv = ($docId && !empty($nilaiByDoc[$docId]['div_head'])) ? $nilaiByDoc[$docId]['div_head'] : [];
 
             $calcForeman = !empty($scoresForeman) ? $calcService->calculate($kodeForm, $scoresForeman) : null;
             $calcSect = !empty($scoresSect) ? $calcService->calculate($kodeForm, $scoresSect) : null;
             $calcDept = !empty($scoresDept) ? $calcService->calculate($kodeForm, $scoresDept) : null;
+            $calcDiv = !empty($scoresDiv) ? $calcService->calculate($kodeForm, $scoresDiv) : null;
 
-            // Highest available calculation
-            $activeCalc = $calcDept ?: ($calcSect ?: $calcForeman);
-            $hasScore = ($activeCalc && ($activeCalc['grand_total'] ?? 0) > 0)
-                || (!empty($doc->total_nilai) && (float)$doc->total_nilai > 0)
-                || !empty($doc->docking_final)
-                || !empty($doc->grade_original);
-            $isDinilai = !empty($doc) && $hasScore && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']);
+            $isSecretaryEmp = str_contains(strtoupper((string)($k->seksi ?? ($k->nama_sect ?? ''))), 'SECRETARY')
+                || in_array((string)$nrp, ['268', '1237']);
+            $isGol4Up = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']) || str_starts_with($kodeForm, '07-006');
+            $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
 
-            $grandTotal = $activeCalc ? (float)($activeCalc['grand_total'] ?? 0) : ((float)($doc->total_nilai ?? 0));
-            $hasilKerja = ($isDinilai && $activeCalc && isset($activeCalc['groups']['hasil_kerja']))
+            // Filter & pilih activeCalc sesuai scope sheet
+            if ($scope === 'foreman') {
+                $isForemanTarget = !$isGol4Up && !$isSecretaryEmp;
+                $activeCalc = $isForemanTarget ? $calcForeman : null;
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                    continue;
+                }
+            } elseif ($scope === 'section_head') {
+                $isSectMandiri = ($kodeForm === '07-006-SH');
+                $activeCalc = $calcSect ?: ($isSectMandiri ? $calcForeman : null);
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                    continue;
+                }
+            } elseif ($scope === 'department_head') {
+                $isDeptMandiri = ($kodeForm === '07-006-DH');
+                $activeCalc = $calcDept ?: ($isDeptMandiri ? $calcForeman : null);
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                    continue;
+                }
+            } elseif ($scope === 'division_head') {
+                $isDivMandiri = ($kodeForm === '07-006-DIV');
+                $activeCalc = $calcDiv ?: ($isDivMandiri ? ($calcDept ?: $calcForeman) : null);
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                    continue;
+                }
+            } elseif ($scope === 'secretary') {
+                if (!$isSecretaryEmp) {
+                    continue;
+                }
+                $activeCalc = $calcDiv ?: ($calcDept ?: ($calcSect ?: $calcForeman));
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
+                    continue;
+                }
+            } else {
+                // Default: Dokumen_Dinilai (final / nilai tertinggi untuk Admin & Super Admin)
+                $activeCalc = $calcDiv ?: ($calcDept ?: ($calcSect ?: $calcForeman));
+            }
+
+            $cleanTotalNilai = (!empty($doc->total_nilai) && (float)$doc->total_nilai > 0) ? (float)$doc->total_nilai : 0.0;
+            $cleanDockingFinal = (!empty($doc->docking_final) && $doc->docking_final !== '-') ? $doc->docking_final : null;
+            $cleanGradeOrig = (!empty($doc->grade_original) && $doc->grade_original !== '-') ? $doc->grade_original : null;
+
+            $hasCalcScore = $activeCalc && ($activeCalc['grand_total'] ?? 0) > 0;
+            $hasScore = $hasCalcScore || $cleanTotalNilai > 0 || $cleanDockingFinal !== null || $cleanGradeOrig !== null;
+            $isDinilai = !empty($doc) && $hasScore && (
+                $hasCalcScore || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])
+            );
+
+            $grandTotal = $hasCalcScore ? (float)$activeCalc['grand_total'] : $cleanTotalNilai;
+            $hasilKerja = ($hasCalcScore && isset($activeCalc['groups']['hasil_kerja']))
                 ? number_format((float)$activeCalc['groups']['hasil_kerja']['weighted_score'], 2)
                 : '-';
-            $prosesKerja = ($isDinilai && $activeCalc && isset($activeCalc['groups']['proses_kerja']))
+            $prosesKerja = ($hasCalcScore && isset($activeCalc['groups']['proses_kerja']))
                 ? number_format((float)$activeCalc['groups']['proses_kerja']['weighted_score'], 2)
                 : '-';
-            $sikapKerja = ($isDinilai && $activeCalc && isset($activeCalc['groups']['sikap_kerja']))
+            $sikapKerja = ($hasCalcScore && isset($activeCalc['groups']['sikap_kerja']))
                 ? number_format((float)$activeCalc['groups']['sikap_kerja']['weighted_score'], 2)
                 : '-';
             $hasManMgt = $activeCalc && isset($activeCalc['groups']['man_management']);
-            $manMgt = ($isDinilai && $hasManMgt)
+            $manMgt = ($hasCalcScore && $hasManMgt)
                 ? number_format((float)$activeCalc['groups']['man_management']['weighted_score'], 2)
                 : '-';
-            $totalNilai = ($isDinilai && $grandTotal > 0) ? number_format($grandTotal, 2) : '-';
-
-            // Predikat Nilai PK Berjenjang
-            $isSecretaryEmp = str_contains(strtoupper((string)($k->seksi ?? ($k->nama_sect ?? ''))), 'SECRETARY') 
-                || in_array((string)$nrp, ['268', '1237']);
-
-            $isGol4Up = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']) || str_starts_with($kodeForm, '07-006');
-            $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
+            $totalNilai = ($grandTotal > 0) ? number_format($grandTotal, 2) : '-';
 
             $pkForeman = '-';
             if (!$isGol4Up && !$isSecretaryEmp) {
@@ -1820,7 +1885,7 @@ class GoogleSyncService
     }
 
     /**
-     * Push specifically Dokumen_Dinilai to Google Spreadsheet
+     * Push specifically Dokumen_Dinilai and role-specific Dokumen_Dinilai_* sheets to Google Spreadsheet
      */
     public static function syncDokumenDinilai(?string $appscriptUrl = null): array
     {
@@ -1833,10 +1898,15 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout(15)->withoutVerifying()->post($targetAppscript, [
+            $response = Http::timeout(25)->withoutVerifying()->post($targetAppscript, [
                 'action' => 'push_all',
                 'data' => [
-                    'Dokumen_Dinilai' => $rows
+                    'Dokumen_Dinilai' => $rows,
+                    'Dokumen_Dinilai_Foreman' => self::buildDokumenDinilaiRows('foreman'),
+                    'Dokumen_Dinilai_SectionHead' => self::buildDokumenDinilaiRows('section_head'),
+                    'Dokumen_Dinilai_DepartmentHead' => self::buildDokumenDinilaiRows('department_head'),
+                    'Dokumen_Dinilai_DivisionHead' => self::buildDokumenDinilaiRows('division_head'),
+                    'Dokumen_Dinilai_Secretary' => self::buildDokumenDinilaiRows('secretary'),
                 ]
             ]);
 
