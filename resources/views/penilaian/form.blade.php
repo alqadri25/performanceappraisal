@@ -2313,13 +2313,12 @@
                             
                             <!-- Option 1 -->
                             <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="radio" 
+                                <input type="checkbox" 
                                        id="potensi_1" 
                                        name="pilihan_potensi" 
                                        value="1" 
-                                       x-model="pilihanPotensi"
-                                       @change="saveIndikatorToServer(false)"
-                                       {{ ($indikator['pilihan_potensi'] ?? 1) == 1 ? 'checked' : '' }}
+                                       :checked="pilihanPotensi == 1"
+                                       @change="togglePilihanPotensi(1)"
                                        {{ !$canEditIndikator ? 'disabled' : '' }}
                                        class="sr-only peer">
                                 <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
@@ -2346,13 +2345,12 @@
 
                             <!-- Option 2 -->
                             <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="radio" 
+                                <input type="checkbox" 
                                        id="potensi_2" 
                                        name="pilihan_potensi" 
                                        value="2" 
-                                       x-model="pilihanPotensi"
-                                       @change="saveIndikatorToServer(false)"
-                                       {{ ($indikator['pilihan_potensi'] ?? 1) == 2 ? 'checked' : '' }}
+                                       :checked="pilihanPotensi == 2"
+                                       @change="togglePilihanPotensi(2)"
                                        {{ !$canEditIndikator ? 'disabled' : '' }}
                                        class="sr-only peer">
                                 <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
@@ -2379,13 +2377,12 @@
 
                             <!-- Option 3 -->
                             <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="radio" 
+                                <input type="checkbox" 
                                        id="potensi_3" 
                                        name="pilihan_potensi" 
                                        value="3" 
-                                       x-model="pilihanPotensi"
-                                       @change="saveIndikatorToServer(false)"
-                                       {{ ($indikator['pilihan_potensi'] ?? 1) == 3 ? 'checked' : '' }}
+                                       :checked="pilihanPotensi == 3"
+                                       @change="togglePilihanPotensi(3)"
                                        {{ !$canEditIndikator ? 'disabled' : '' }}
                                        class="sr-only peer">
                                 <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
@@ -2412,13 +2409,12 @@
 
                             <!-- Option 4 -->
                             <label class="flex items-start gap-2 cursor-pointer group">
-                                <input type="radio" 
+                                <input type="checkbox" 
                                        id="potensi_4" 
                                        name="pilihan_potensi" 
                                        value="4" 
-                                       x-model="pilihanPotensi"
-                                       @change="saveIndikatorToServer(false)"
-                                       {{ ($indikator['pilihan_potensi'] ?? 1) == 4 ? 'checked' : '' }}
+                                       :checked="pilihanPotensi == 4"
+                                       @change="togglePilihanPotensi(4)"
                                        {{ !$canEditIndikator ? 'disabled' : '' }}
                                        class="sr-only peer">
                                 <span class="w-3.5 h-3.5 border border-slate-900 bg-white flex items-center justify-center font-bold text-[10px] text-slate-900 flex-shrink-0 mt-0.5 peer-checked:bg-slate-900 peer-checked:text-white transition-colors">
@@ -3213,17 +3209,24 @@ function penilaianApp() {
         },
 
         // Indikator Evaluasi Potensi Karyawan state
-        pilihanPotensi: {{ (int)($indikator['pilihan_potensi'] ?? 1) }},
-        catatanPotensi1: @json(($indikator['pilihan_potensi'] ?? 1) == 1 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
-        catatanPotensi2: @json(($indikator['pilihan_potensi'] ?? 1) == 2 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
-        catatanPotensi3: @json(($indikator['pilihan_potensi'] ?? 1) == 3 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
-        catatanPotensi4: @json(($indikator['pilihan_potensi'] ?? 1) == 4 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
+        pilihanPotensi: {{ (int)($indikator['pilihan_potensi'] ?? 0) }},
+        catatanPotensi1: @json(($indikator['pilihan_potensi'] ?? 0) == 1 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
+        catatanPotensi2: @json(($indikator['pilihan_potensi'] ?? 0) == 2 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
+        catatanPotensi3: @json(($indikator['pilihan_potensi'] ?? 0) == 3 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
+        catatanPotensi4: @json(($indikator['pilihan_potensi'] ?? 0) == 4 ? ($commentMeta['currentCatatan'] ?? ($indikator['catatan_potensi'] ?? '')) : ''),
         kelebihan: @json($commentMeta['currentKelebihan'] ?? ($indikator['kelebihan'] ?? '')),
         kekurangan: @json($commentMeta['currentKekurangan'] ?? ($indikator['kekurangan'] ?? '')),
 
         isSavingIndikator: false,
         saveStatusMessage: '',
         saveTimeout: null,
+
+        togglePilihanPotensi(val) {
+            if (!{{ $canEditIndikator ? 'true' : 'false' }}) return;
+            const target = Number(val);
+            this.pilihanPotensi = (Number(this.pilihanPotensi) === target) ? 0 : target;
+            this.saveIndikatorToServer(false);
+        },
 
         getActiveCatatanPotensi() {
             if (this.pilihanPotensi == 1) return this.catatanPotensi1 || '';
