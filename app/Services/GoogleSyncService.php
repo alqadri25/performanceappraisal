@@ -1898,7 +1898,7 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout(25)->withoutVerifying()->post($targetAppscript, [
+            $response = Http::timeout(60)->withoutVerifying()->post($targetAppscript, [
                 'action' => 'push_all',
                 'data' => [
                     'Dokumen_Dinilai' => $rows,
