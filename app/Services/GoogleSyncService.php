@@ -1504,7 +1504,7 @@ class GoogleSyncService
     /**
      * Upload appraisal PDF to Google Drive via Apps Script Web App
      */
-    public static function uploadPdfToDrive(int $dokumenId, ?string $pdfBinary = null, ?string $stageFolder = null): array
+    public static function uploadPdfToDrive(int $dokumenId, ?string $pdfBinary = null, ?string $stageFolder = null, bool $syncDokumenSheet = true): array
     {
         $config = self::getConfig();
         $appscriptUrl = $config['appscript_url'] ?? '';
@@ -1593,7 +1593,9 @@ class GoogleSyncService
                         'updated_at' => now()->toDateTimeString(),
                     ]);
                     // Otomatis sinkronkan link drive_url ke tab dokumen di Google Spreadsheet
-                    self::syncTable('dokumen');
+                    if ($syncDokumenSheet) {
+                        self::syncTable('dokumen');
+                    }
                 }
                 return ['success' => true, 'data' => $resData];
             }
