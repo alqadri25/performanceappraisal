@@ -9944,10 +9944,12 @@ class PenilaianController extends Controller
             }
 
             $isDirectDivEmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
+            $isDivHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DIV')
+                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DIVISION HEAD');
 
             // 1B. NILAI PK MANDIRI (Khusus Form 07-006 / KJ > 5 yang mengisi evaluasi mandiri; Direct Div Head tidak ada Mandiri)
             $pkMandiri = '-';
-            if (!$isDirectDivEmp && ($isGol4UpForm || $isSecretaryEmp)) {
+            if ((!$isDirectDivEmp || $isDivHeadSelf) && ($isGol4UpForm || $isSecretaryEmp)) {
                 $mandiriScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
                 if (!empty($mandiriScores)) {
                     $calcMandiri = $this->calcService->calculate($kodeForm, $mandiriScores);
@@ -9959,7 +9961,7 @@ class PenilaianController extends Controller
 
             // 2. NILAI PK SECT (Section Head)
             $pkSection = '-';
-            if ($isSecretaryEmp || $isDirectDivEmp) {
+            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkSection = '-';
             } elseif ($isGol4UpForm) {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : (($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : []);
@@ -9984,7 +9986,7 @@ class PenilaianController extends Controller
 
             // 3. NILAI PK DEPT (Department Head)
             $pkDept = '-';
-            if ($isSecretaryEmp || $isDirectDivEmp) {
+            if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkDept = '-';
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
                 $dhScores = ($docId && isset($nilaiByDoc[$docId]['dept_head'])) ? $nilaiByDoc[$docId]['dept_head'] : [];
@@ -10007,7 +10009,7 @@ class PenilaianController extends Controller
                 } else {
                     $calcDivGrade = null;
                 }
-                $pkDiv = $doc['docking_div'] ?? $doc['docking_final'] ?? $calcDivGrade ?? $doc['grade_original'] ?? ($isSecretaryEmp ? ($pkMandiri !== '-' ? $pkMandiri : '-') : ($pkDept !== '-' ? $pkDept : '-'));
+                $pkDiv = $doc['docking_div'] ?? $doc['docking_final'] ?? $calcDivGrade ?? $doc['grade_original'] ?? (($isSecretaryEmp || $isDivHeadSelf) ? ($pkMandiri !== '-' ? $pkMandiri : '-') : ($pkDept !== '-' ? $pkDept : '-'));
             }
 
             // 5. NILAI PK FINAL
@@ -10015,7 +10017,9 @@ class PenilaianController extends Controller
             if ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
                 $pkFinal = $pkDiv;
             } elseif ($isSecretaryEmp) {
-                $pkFinal = $doc['docking_final'] ?? ($pkMandiri !== '-' ? $pkMandiri : ($doc['grade_original'] ?? $grade));
+                $pkFinal = ($status === 'selesai')
+                    ? ($doc['docking_final'] ?? ($pkDiv !== '-' ? $pkDiv : ($doc['grade_original'] ?? '-')))
+                    : '-';
                 if (empty($pkFinal)) $pkFinal = '-';
             } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
                 $pkFinal = $pkDept;

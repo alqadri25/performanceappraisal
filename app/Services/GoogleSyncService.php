@@ -1758,6 +1758,8 @@ class GoogleSyncService
 
             $isSecretaryEmp = str_contains(strtoupper((string)($k->seksi ?? ($k->nama_sect ?? ''))), 'SECRETARY')
                 || in_array((string)$nrp, ['268', '1237']);
+            $isDivHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DIV')
+                || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DIVISION HEAD');
             $isGol4Up = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']) || str_starts_with($kodeForm, '07-006');
             $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
 
@@ -1858,7 +1860,7 @@ class GoogleSyncService
             }
 
             $pkSect = '-';
-            if ($isSecretaryEmp) {
+            if ($isSecretaryEmp || $isDivHeadSelf) {
                 $pkSect = '-';
             } elseif ($isKaryawan07006) {
                 if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {
@@ -1881,18 +1883,20 @@ class GoogleSyncService
             }
 
             $pkDept = '-';
-            if ($isSecretaryEmp) {
+            if ($isSecretaryEmp || $isDivHeadSelf) {
                 $pkDept = '-';
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
                 $pkDept = $doc->docking_dept ?? $doc->docking_final ?? ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : $pkForeman));
             }
 
             $pkDiv = ($status === 'selesai')
-                ? ($doc->docking_div ?? $doc->docking_final ?? ($isSecretaryEmp ? ($pkMandiri !== '-' ? $pkMandiri : '-') : $pkDept))
+                ? ($doc->docking_div ?? $doc->docking_final ?? (($isSecretaryEmp || $isDivHeadSelf) ? ($pkMandiri !== '-' ? $pkMandiri : ($doc->grade_original ?? '-')) : $pkDept))
                 : '-';
 
             if ($isSecretaryEmp) {
-                $pkFinal = $doc->docking_final ?? ($pkMandiri !== '-' ? $pkMandiri : ($doc->grade_original ?? '-'));
+                $pkFinal = ($status === 'selesai')
+                    ? ($doc->docking_final ?? ($pkDiv !== '-' ? $pkDiv : ($doc->grade_original ?? '-')))
+                    : '-';
             } else {
                 $pkFinal = $doc->docking_final ?? ($status === 'selesai' ? ($pkDiv !== '-' ? $pkDiv : $pkDept) : ($pkDept !== '-' ? $pkDept : ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : ($pkForeman !== '-' ? $pkForeman : '-')))));
             }
