@@ -1860,7 +1860,7 @@ class GoogleSyncService
             }
 
             $pkSect = '-';
-            if ($isSecretaryEmp || $isDivHeadSelf) {
+            if ($isSecretaryEmp || $isDivHeadSelf || $kodeForm === '07-006-SH') {
                 $pkSect = '-';
             } elseif ($isKaryawan07006) {
                 if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {
