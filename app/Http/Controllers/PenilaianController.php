@@ -1477,6 +1477,7 @@ class PenilaianController extends Controller
                 'can_view_foreman' => true,
                 'can_view_section_head' => true,
                 'can_view_dept_head' => true,
+                'can_view_div_head' => true,
             ];
         }
 
@@ -1508,12 +1509,14 @@ class PenilaianController extends Controller
                     'can_view_foreman' => true,
                     'can_view_section_head' => false,
                     'can_view_dept_head' => true,
+                    'can_view_div_head' => true,
                 ];
             }
             return [
                 'can_view_foreman' => true,
                 'can_view_section_head' => false,
                 'can_view_dept_head' => false,
+                'can_view_div_head' => false,
             ];
         }
 
@@ -1523,6 +1526,7 @@ class PenilaianController extends Controller
                 'can_view_foreman' => true,
                 'can_view_section_head' => true,
                 'can_view_dept_head' => true,
+                'can_view_div_head' => true,
             ];
         }
 
@@ -1532,12 +1536,13 @@ class PenilaianController extends Controller
             if ($isGol4Up) {
                 // Di Form 07-006 Varian Karyawan (karyawan_gol4) & dept_and_div:
                 // Section Head di slot section_head, Dept Head di slot dept_head, Div Head di slot div_head.
-                // Dept Head harus dapat melihat nilai Section Head dan nilai Dept Head itu sendiri!
+                // Dept Head hanya dapat melihat nilai & TTD sampai Section Head & Dept Head (bukan Div Head).
                 if ($subFormVariant === 'karyawan_gol4' || $subFormVariant === 'dept_and_div') {
                     return [
                         'can_view_foreman' => true,
                         'can_view_section_head' => true,
                         'can_view_dept_head' => true,
+                        'can_view_div_head' => false,
                     ];
                 }
                 // Di Form 07-006 Varian Section Head (07-006-SH):
@@ -1547,12 +1552,14 @@ class PenilaianController extends Controller
                     'can_view_foreman' => true,
                     'can_view_section_head' => true,
                     'can_view_dept_head' => false,
+                    'can_view_div_head' => false,
                 ];
             }
             return [
                 'can_view_foreman' => true,
                 'can_view_section_head' => true,
                 'can_view_dept_head' => true,
+                'can_view_div_head' => false,
             ];
         }
 
@@ -1563,6 +1570,7 @@ class PenilaianController extends Controller
                 'can_view_foreman' => true,
                 'can_view_section_head' => true,
                 'can_view_dept_head' => false,
+                'can_view_div_head' => false,
             ];
         }
 
@@ -1572,6 +1580,7 @@ class PenilaianController extends Controller
                 'can_view_foreman' => true,
                 'can_view_section_head' => false,
                 'can_view_dept_head' => false,
+                'can_view_div_head' => false,
             ];
         }
 
@@ -1580,6 +1589,7 @@ class PenilaianController extends Controller
             'can_view_foreman' => false,
             'can_view_section_head' => false,
             'can_view_dept_head' => false,
+            'can_view_div_head' => false,
         ];
     }
 
@@ -3221,9 +3231,7 @@ class PenilaianController extends Controller
         $canViewForeman = $visibility['can_view_foreman'];
         $canViewSectionHead = $visibility['can_view_section_head'];
         $canViewDeptHead = $visibility['can_view_dept_head'];
-        $canViewDivHead = $visibility['can_view_div_head'] ?? (
-            !$user || $user->isSuperadmin() || $user->isAdmin() || $user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head']) || ($dokumen['status'] === 'selesai' && ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])))
-        );
+        $canViewDivHead = $visibility['can_view_div_head'] ?? false;
 
         if (!$canViewForeman) {
             $scoresByLevel['foreman'] = [];
@@ -3236,6 +3244,10 @@ class PenilaianController extends Controller
         if (!$canViewDeptHead) {
             $scoresByLevel['dept_head'] = [];
             unset($ttdByLevel['dept_head'], $ttdByLevel['div_head']);
+        }
+        if (!$canViewDivHead) {
+            $scoresByLevel['div_head'] = [];
+            unset($ttdByLevel['div_head']);
         }
 
         // Recalculate level totals strictly for permitted visible scores
@@ -6093,6 +6105,9 @@ class PenilaianController extends Controller
             if (!$visibility['can_view_dept_head']) {
                 $scoresByLevel['dept_head'] = [];
             }
+            if (!($visibility['can_view_div_head'] ?? false)) {
+                $scoresByLevel['div_head'] = [];
+            }
         }
 
         if (isset($sharedAssets['formSettings'])) {
@@ -6158,6 +6173,9 @@ class PenilaianController extends Controller
             }
             if (!$visibility['can_view_dept_head']) {
                 unset($ttdByLevel['dept_head'], $ttdByLevel['div_head']);
+            }
+            if (!($visibility['can_view_div_head'] ?? false)) {
+                unset($ttdByLevel['div_head']);
             }
         }
 
