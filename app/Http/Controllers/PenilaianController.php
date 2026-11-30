@@ -6231,7 +6231,7 @@ class PenilaianController extends Controller
             '07-002' => 'Code PDV Mapin - 07-002',
             '07-003' => 'Code PDV Mapin - 07-003',
             '07-004' => 'Code PDV Mapin - 07-004',
-            '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN' => 'Code PDV Mapin - 07-006',
+            '07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN', '07-006-SECRETARY' => 'Code PDV Mapin - 07-006',
             default => 'Code PDV Mapin - ' . $kodeForm,
         };
 
