@@ -10100,10 +10100,10 @@ class PenilaianController extends Controller
             ];
         }
 
-        // Fallback ke Google Spreadsheet (Dokumen_Dinilai_*) bila ada baris yang belum memiliki detail tabel nilai lokal
+        // Fallback ke Google Spreadsheet (Dokumen_Dinilai_*) hanya bila ada baris yang SUDAH dinilai namun belum memiliki detail kelompok nilai lokal
         $hasMissingGroupScores = false;
         foreach ($employeeRows as $er) {
-            if ($er['hasil_kerja_bobot'] === null) {
+            if ((!empty($er['is_dinilai']) || (float)($er['total_nilai'] ?? 0) > 0) && $er['hasil_kerja_bobot'] === null) {
                 $hasMissingGroupScores = true;
                 break;
             }

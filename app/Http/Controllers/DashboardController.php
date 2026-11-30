@@ -42,7 +42,8 @@ class DashboardController extends Controller
             }
         } elseif (\App\Services\GoogleSyncService::isServerless()
             && !\Illuminate\Support\Facades\Cache::has('vercel_boot_synced')
-            && !\Illuminate\Support\Facades\Cache::has('google_local_write_pending')) {
+            && !\Illuminate\Support\Facades\Cache::has('google_local_write_pending')
+            && (\Illuminate\Support\Facades\DB::table('karyawan')->count() === 0 || \Illuminate\Support\Facades\DB::table('dokumen')->count() === 0)) {
             \Illuminate\Support\Facades\Cache::put('vercel_boot_synced', true, 300);
             try {
                 \App\Services\GoogleSyncService::syncOperationalTablesFromGoogle(false);

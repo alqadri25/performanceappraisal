@@ -42,16 +42,15 @@ if ($shouldCopy && file_exists($dbSource)) {
     if ($sourceHash !== '') {
         @file_put_contents($cachedHashFile, $sourceHash);
     }
+    // Clear stale compiled blade views only when a new deploy/DB version is copied
+    foreach (glob('/tmp/storage/framework/views/*.php') ?: [] as $vFile) {
+        @unlink($vFile);
+    }
+    foreach (glob('/tmp/views/*.php') ?: [] as $vFile) {
+        @unlink($vFile);
+    }
 } elseif (!file_exists($tmpDb)) {
     @touch($tmpDb);
-}
-
-// Always clear stale compiled blade views on new invocations/deploys
-foreach (glob('/tmp/storage/framework/views/*.php') ?: [] as $vFile) {
-    @unlink($vFile);
-}
-foreach (glob('/tmp/views/*.php') ?: [] as $vFile) {
-    @unlink($vFile);
 }
 
 putenv('DB_CONNECTION=sqlite');
