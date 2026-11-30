@@ -3088,8 +3088,11 @@ class PenilaianController extends Controller
             'div_head' => [],
         ];
         foreach ($existingNilai as $n) {
-            $lvl = $n['level'] ?? 'foreman';
-            $scoresByLevel[$lvl][$n['aspek_kode']] = (float)$n['skor'];
+            $lvl = strtolower(trim((string)($n['level'] ?? 'foreman')));
+            $skorVal = (float)($n['skor'] ?? 0);
+            if ($skorVal > 0 && isset($scoresByLevel[$lvl])) {
+                $scoresByLevel[$lvl][$n['aspek_kode']] = $skorVal;
+            }
         }
 
         $status = $dokumen['status'] ?? 'draft';
@@ -6035,8 +6038,11 @@ class PenilaianController extends Controller
             'div_head' => [],
         ];
         foreach ($existingNilai as $n) {
-            $lvl = $n['level'] ?? 'foreman';
-            $scoresByLevel[$lvl][$n['aspek_kode']] = (float)$n['skor'];
+            $lvl = strtolower(trim((string)($n['level'] ?? 'foreman')));
+            $skorVal = (float)($n['skor'] ?? 0);
+            if ($skorVal > 0 && isset($scoresByLevel[$lvl])) {
+                $scoresByLevel[$lvl][$n['aspek_kode']] = $skorVal;
+            }
         }
 
         $existingTtd = $this->repository->where('tanda_tangan', ['dokumen_id' => $id]);
@@ -6396,8 +6402,8 @@ class PenilaianController extends Controller
 
         foreach ($subordinates as $k) {
             $nrp = $k['nrp'];
-            $doc = $docsByNrp[$nrp] ?? null;
-            $docId = $doc['id'] ?? null;
+            $doc = $docsByNrp[(string)$nrp] ?? null;
+            $docId = isset($doc['id']) ? (int)$doc['id'] : null;
             $statusRaw = $doc['status'] ?? 'belum_ada';
             $isSelf = strcasecmp($k['nrp'] ?? '', $user->nrp) === 0;
 
@@ -7846,8 +7852,8 @@ class PenilaianController extends Controller
 
         foreach ($subordinates as $k) {
             $nrp = $k['nrp'];
-            $doc = $docsByNrp[$nrp] ?? null;
-            $docId = $doc['id'] ?? null;
+            $doc = $docsByNrp[(string)$nrp] ?? null;
+            $docId = isset($doc['id']) ? (int)$doc['id'] : null;
             $statusRaw = $doc['status'] ?? 'belum_ada';
             $isSelf = (strcasecmp($nrp, $user->nrp) === 0);
             $rowKodeForm = $doc['kode_form'] ?? self::determineKodeForm($k);
@@ -9017,8 +9023,8 @@ class PenilaianController extends Controller
         $employees = [];
         foreach ($subordinates as $k) {
             $nrp = $k['nrp'];
-            $doc = $docsByNrp[$nrp] ?? null;
-            $docId = $doc['id'] ?? null;
+            $doc = $docsByNrp[(string)$nrp] ?? null;
+            $docId = isset($doc['id']) ? (int)$doc['id'] : null;
 
             $secGrade = $doc['grade_original'] ?? 'B';
             $finalGrade = $doc['docking_final'] ?? $secGrade;
@@ -9178,13 +9184,20 @@ class PenilaianController extends Controller
             $this->repository->clearCache('dokumen');
         }
 
-        $allNilai = $this->repository->all('nilai');
+        $dbAllNilai = Schema::hasTable('nilai') ? DB::table('nilai')->get() : collect();
+        $allNilai = $dbAllNilai->isNotEmpty()
+            ? $dbAllNilai->map(fn($n) => (array)$n)->toArray()
+            : $this->repository->all('nilai');
 
         $nilaiByDoc = [];
         foreach ($allNilai as $n) {
-            $docId = $n['dokumen_id'];
-            $lvl = $n['level'] ?? 'foreman';
-            $nilaiByDoc[$docId][$lvl][$n['aspek_kode']] = (float)$n['skor'];
+            $docIdKey = (int)($n['dokumen_id'] ?? 0);
+            $lvl = strtolower(trim((string)($n['level'] ?? 'foreman')));
+            $skorVal = (float)($n['skor'] ?? 0);
+            $aspekKode = trim((string)($n['aspek_kode'] ?? ''));
+            if ($docIdKey > 0 && $aspekKode !== '' && $skorVal > 0) {
+                $nilaiByDoc[$docIdKey][$lvl][$aspekKode] = $skorVal;
+            }
         }
 
         $allTtd = $this->repository->all('tanda_tangan');
@@ -9566,8 +9579,8 @@ class PenilaianController extends Controller
 
         foreach ($filteredKaryawan as $k) {
             $nrp = $k['nrp'];
-            $doc = $docsByNrp[$nrp] ?? null;
-            $docId = $doc['id'] ?? null;
+            $doc = $docsByNrp[(string)$nrp] ?? null;
+            $docId = isset($doc['id']) ? (int)$doc['id'] : null;
             $kodeForm = self::determineKodeForm($k);
             $status = $doc['status'] ?? 'belum_ada';
             $cleanDockingFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : null;
@@ -10336,8 +10349,8 @@ class PenilaianController extends Controller
 
         foreach ($filteredKaryawan as $k) {
             $nrp = $k['nrp'];
-            $doc = $docsByNrp[$nrp] ?? null;
-            $docId = $doc['id'] ?? null;
+            $doc = $docsByNrp[(string)$nrp] ?? null;
+            $docId = isset($doc['id']) ? (int)$doc['id'] : null;
             $st = $doc['status'] ?? 'belum_ada';
             $kodeFormEmp = $doc['kode_form'] ?? self::determineKodeForm($k);
             $isGol4UpEmp = self::isForm07006($kodeFormEmp);

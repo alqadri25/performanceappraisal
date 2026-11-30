@@ -2451,14 +2451,26 @@ class GoogleSyncService
 
                             DB::table('dokumen')->updateOrInsert(['id' => $id], $payload);
 
-                            // Clean up any other dummy or duplicate local dokumen for this NRP
+                            // Clean up any other dummy or duplicate local dokumen for this NRP (preserving child rows if target has none)
                             if ($nrp !== '') {
                                 $duplicateIds = DB::table('dokumen')->where('nrp', $nrp)->where('id', '!=', $id)->pluck('id')->toArray();
                                 if (!empty($duplicateIds)) {
+                                    foreach (['nilai', 'indikator', 'tanda_tangan'] as $childTbl) {
+                                        if (Schema::hasTable($childTbl)) {
+                                            $targetHasChild = DB::table($childTbl)->where('dokumen_id', $id)->exists();
+                                            if (!$targetHasChild) {
+                                                $firstSourceId = DB::table($childTbl)->whereIn('dokumen_id', $duplicateIds)->value('dokumen_id');
+                                                if ($firstSourceId) {
+                                                    DB::table($childTbl)->where('dokumen_id', $firstSourceId)->update(['dokumen_id' => $id]);
+                                                }
+                                            }
+                                            DB::table($childTbl)->whereIn('dokumen_id', $duplicateIds)->delete();
+                                        }
+                                    }
                                     DB::table('dokumen')->whereIn('id', $duplicateIds)->delete();
-                                    if (Schema::hasTable('nilai')) DB::table('nilai')->whereIn('dokumen_id', $duplicateIds)->delete();
-                                    if (Schema::hasTable('indikator')) DB::table('indikator')->whereIn('dokumen_id', $duplicateIds)->delete();
-                                    if (Schema::hasTable('tanda_tangan')) DB::table('tanda_tangan')->whereIn('dokumen_id', $duplicateIds)->delete();
+                                    foreach (['signature', 'history_status'] as $extraTbl) {
+                                        if (Schema::hasTable($extraTbl)) DB::table($extraTbl)->whereIn('dokumen_id', $duplicateIds)->delete();
+                                    }
                                 }
                             }
                         }
@@ -2475,9 +2487,10 @@ class GoogleSyncService
                     DB::transaction(function () use ($data) {
                         foreach ($data['nilai'] as $n) {
                             $docId = (int)($n['dokumen_id'] ?? 0);
-                            $lvl = $n['level'] ?? null;
-                            $aspek = $n['aspek_kode'] ?? null;
-                            if (!$docId || !$lvl || !$aspek) continue;
+                            $lvl = strtolower(trim((string)($n['level'] ?? '')));
+                            $aspek = trim((string)($n['aspek_kode'] ?? ''));
+                            $skor = (float)($n['skor'] ?? 0);
+                            if (!$docId || $lvl === '' || $aspek === '' || $skor <= 0) continue;
 
                             DB::table('nilai')->updateOrInsert(
                                 [
@@ -2486,7 +2499,7 @@ class GoogleSyncService
                                     'aspek_kode' => $aspek,
                                 ],
                                 [
-                                    'skor' => (float)($n['skor'] ?? 0),
+                                    'skor' => $skor,
                                     'catatan' => $n['catatan'] ?? '',
                                     'created_at' => $n['created_at'] ?? now()->toDateTimeString(),
                                     'updated_at' => $n['updated_at'] ?? now()->toDateTimeString(),
