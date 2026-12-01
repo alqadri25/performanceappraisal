@@ -170,7 +170,9 @@ var COLUMN_FORMATS = {
   },
   'TARGETDIVISION': {
     widths: { 1: 50, 2: 220, 3: 85, 4: 85, 5: 85, 6: 95, 7: 85, 8: 85, 9: 85, 10: 100, 11: 85, 12: 85, 13: 85, 14: 95, 15: 85, 16: 85, 17: 85, 18: 100, 19: 140, 20: 160 },
-    alignCenter: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    alignCenter: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+    textFormatCols: [1, 20],
+    numberFormatCols: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
   },
   'kuota_departemen': {
     widths: { 1: 60, 2: 220, 3: 110, 4: 110, 5: 110, 6: 110, 7: 110 },
@@ -257,6 +259,14 @@ function formatSheetColumns(sheet, sheetName) {
           var colT = cfg.textFormatCols[t];
           if (colT <= colCount) {
             sheet.getRange(2, colT, sheet.getLastRow() - 1, 1).setNumberFormat('@');
+          }
+        }
+      }
+      if (cfg.numberFormatCols) {
+        for (var n = 0; n < cfg.numberFormatCols.length; n++) {
+          var colN = cfg.numberFormatCols[n];
+          if (colN <= colCount) {
+            sheet.getRange(2, colN, sheet.getLastRow() - 1, 1).setNumberFormat('0');
           }
         }
       }
@@ -1635,7 +1645,19 @@ function writeObjectsToSheet(ss, sheetName, items) {
   }
 
   sheet.clear();
+  if (targetName === 'TARGETDIVISION') {
+    try {
+      sheet.getRange(1, 1, sheet.getMaxRows(), Math.max(headers.length, sheet.getMaxColumns())).clearFormat();
+    } catch (eCf) {}
+  }
   sheet.appendRow(headers);
+  var cfgWritePre = COLUMN_FORMATS[targetName];
+  var numColsMap = {};
+  if (cfgWritePre && cfgWritePre.numberFormatCols) {
+    for (var nc = 0; nc < cfgWritePre.numberFormatCols.length; nc++) {
+      numColsMap[cfgWritePre.numberFormatCols[nc]] = true;
+    }
+  }
   var rows = [];
   for (var i = 0; i < items.length; i++) {
     var row = [];
@@ -1659,6 +1681,10 @@ function writeObjectsToSheet(ss, sheetName, items) {
           val = '=IMAGE("https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=8&data=' + encodeURIComponent(qText) + '")';
         }
       }
+      if (numColsMap[h + 1]) {
+        var parsedNum = Number(val);
+        val = (val === '' || val === null || val === undefined || isNaN(parsedNum)) ? 0 : parsedNum;
+      }
       row.push(val !== null ? val : '');
     }
     rows.push(row);
@@ -1671,6 +1697,14 @@ function writeObjectsToSheet(ss, sheetName, items) {
         var wCol = cfgWrite.textFormatCols[wtf];
         if (wCol <= headers.length) {
           sheet.getRange(2, wCol, rows.length, 1).setNumberFormat('@');
+        }
+      }
+    }
+    if (cfgWrite && cfgWrite.numberFormatCols) {
+      for (var wnf = 0; wnf < cfgWrite.numberFormatCols.length; wnf++) {
+        var nCol = cfgWrite.numberFormatCols[wnf];
+        if (nCol <= headers.length) {
+          sheet.getRange(2, nCol, rows.length, 1).setNumberFormat('0');
         }
       }
     }
