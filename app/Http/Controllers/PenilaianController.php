@@ -9809,7 +9809,10 @@ class PenilaianController extends Controller
                 } elseif ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
                     $isDinilai = !empty($doc) && ($status === 'selesai');
                 } elseif ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) {
-                    $isDinilai = !empty($doc) && in_array($status, ['menunggu_div_head', 'selesai']);
+                    $isDinilai = !empty($doc) && (
+                        in_array($status, ['menunggu_div_head', 'selesai'])
+                        || ($isSelf && $hasCalcScore)
+                    );
                 } elseif ($user->isSectionHead() || in_array($user->role, ['section_head', 'sechead'])) {
                     $isDinilai = !empty($doc) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']);
                 } elseif ($user->isForeman() || in_array($user->role, ['foreman', 'ketua'])) {
@@ -9964,7 +9967,7 @@ class PenilaianController extends Controller
                     $calcFM = $this->calcService->calculate($kodeForm, $fScores);
                     $pkForeman = ($calcFM['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcFM['grand_total']) : '-';
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman'])) {
-                    $pkForeman = $doc['grade_original'] ?? '-';
+                    $pkForeman = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
                 }
             }
 
@@ -9986,7 +9989,7 @@ class PenilaianController extends Controller
                     $calcMandiri = $this->calcService->calculate($kodeForm, $mandiriScores);
                     $pkMandiri = ($calcMandiri['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcMandiri['grand_total']) : '-';
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman'])) {
-                    $pkMandiri = $doc['grade_original'] ?? '-';
+                    $pkMandiri = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
                 }
             }
 
@@ -10000,7 +10003,7 @@ class PenilaianController extends Controller
                     $calcSH = $this->calcService->calculate($kodeForm, $shScores);
                     $pkSection = ($calcSH['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcSH['grand_total']) : '-';
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
-                    $pkSection = $doc['grade_original'] ?? '-';
+                    $pkSection = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
                 }
             } else {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
@@ -11012,6 +11015,12 @@ class PenilaianController extends Controller
 
             return redirect()->route('laporan.index', $request->except(['sync', 'refresh']))
                 ->with('success', 'Data Laporan berhasil disinkronkan langsung dari Google Spreadsheet!');
+        } elseif (!\Illuminate\Support\Facades\Cache::has('google_local_write_pending')) {
+            try {
+                \App\Services\GoogleSyncService::syncOperationalTablesFromGoogle(false);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Auto-sync on /laporan notice: " . $e->getMessage());
+            }
         }
 
         $data = $this->getFilteredLaporanData($request, $user);
