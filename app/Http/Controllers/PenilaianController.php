@@ -433,6 +433,47 @@ class PenilaianController extends Controller
             }
         }
 
+        // Fallback ke Google Spreadsheet (Dokumen_Dinilai_*) bila ada baris riwayat yang belum memiliki detail 4 kelompok nilai lokal
+        $hasMissingRiwayatGroups = false;
+        foreach ($evaluatedList as $er) {
+            if (($er['hasil_kerja'] ?? '-') === '-') {
+                $hasMissingRiwayatGroups = true;
+                break;
+            }
+        }
+        if ($hasMissingRiwayatGroups && !empty($evaluatedList)) {
+            $fallbackSheetRiw = match (true) {
+                $user->isForeman() => 'Dokumen_Dinilai_Foreman',
+                $user->isSectionHead() => 'Dokumen_Dinilai_SectionHead',
+                $user->isDepartmentHead() => 'Dokumen_Dinilai_DepartmentHead',
+                $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']) => 'Dokumen_Dinilai_DivisionHead',
+                $user->isSecretary() => 'Dokumen_Dinilai_Secretary',
+                default => 'Dokumen_Dinilai',
+            };
+            $fallbackRiwByNrp = \App\Services\GoogleSyncService::fetchDokumenDinilaiFallbackByNrp($fallbackSheetRiw, false);
+            if (!empty($fallbackRiwByNrp)) {
+                $fmtFallback = static function ($val): ?string {
+                    if ($val === null || $val === '' || $val === '-') return null;
+                    $str = str_replace(',', '.', trim((string)$val));
+                    return is_numeric($str) ? number_format((float)$str, 2) : null;
+                };
+                foreach ($evaluatedList as &$er) {
+                    if (($er['hasil_kerja'] ?? '-') !== '-') continue;
+                    $fb = $fallbackRiwByNrp[trim((string)($er['nrp'] ?? ''))] ?? null;
+                    if (!$fb) continue;
+                    if ($v = $fmtFallback($fb['Hasil Kerja'] ?? null)) $er['hasil_kerja'] = $v;
+                    if ($v = $fmtFallback($fb['Proses Kerja'] ?? null)) $er['proses_kerja'] = $v;
+                    if ($v = $fmtFallback($fb['Sikap Kerja'] ?? null)) $er['sikap_kerja'] = $v;
+                    if ($v = $fmtFallback($fb['Man Management'] ?? null)) $er['man_management'] = $v;
+                    if (($er['total_nilai'] ?? '0.00') === '0.00' && ($v = $fmtFallback($fb['Total Nilai'] ?? null))) {
+                        $er['total_nilai'] = $v;
+                        $er['score'] = $v;
+                    }
+                }
+                unset($er);
+            }
+        }
+
         // Sort recently evaluated first
         usort($evaluatedList, fn($a, $b) => strcmp($b['tgl_penilaian'], $a['tgl_penilaian']));
 
