@@ -4363,6 +4363,8 @@ class PenilaianController extends Controller
         return DB::table('tanda_tangan')
             ->join('app_users', 'tanda_tangan.user_id', '=', 'app_users.id')
             ->where('tanda_tangan.dokumen_id', $dokumenId)
+            ->whereNotNull('tanda_tangan.ttd_image')
+            ->where('tanda_tangan.ttd_image', '!=', '')
             ->pluck('tanda_tangan.level')
             ->toArray();
     }
@@ -4560,7 +4562,22 @@ class PenilaianController extends Controller
             if ($dokumen['nrp'] === $user->nrp) {
                 return in_array($status, ['menunggu_dept_head', 'menunggu_secretary', 'draft', 'revisi']);
             }
-            return in_array($status, ['menunggu_dept_head', 'revisi']);
+            if (!in_array($status, ['menunggu_dept_head', 'revisi'])) {
+                return false;
+            }
+            if ($status !== 'revisi' && !empty($dokumen['id'])) {
+                $signedLevels = $signedLevels ?? $this->getValidSignedLevels($dokumen['id']);
+                $prevRequiredLevel = null;
+                if ($kodeForm === '07-006-SH') {
+                    $prevRequiredLevel = 'foreman';
+                } elseif ($isSubordinate07006 || !empty($karyawan['nrp_section_head'])) {
+                    $prevRequiredLevel = 'section_head';
+                }
+                if ($prevRequiredLevel !== null && !in_array($prevRequiredLevel, $signedLevels, true)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         // Check Division Head
@@ -4568,7 +4585,21 @@ class PenilaianController extends Controller
             if ($dokumen['nrp'] === $user->nrp) {
                 return true;
             }
-            return in_array($status, ['menunggu_div_head', 'selesai', 'revisi']);
+            if (!in_array($status, ['menunggu_div_head', 'selesai', 'revisi'])) {
+                return false;
+            }
+            if ($status !== 'revisi' && !empty($dokumen['id'])) {
+                $signedLevels = $signedLevels ?? $this->getValidSignedLevels($dokumen['id']);
+                $prevDeptLevel = match ($kodeForm) {
+                    '07-006-SH' => 'section_head',
+                    '07-006-DH', '07-006-SECRETARY' => 'foreman',
+                    default => 'dept_head',
+                };
+                if (!in_array($prevDeptLevel, $signedLevels, true)) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         return false;
