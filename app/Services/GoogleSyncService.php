@@ -1546,10 +1546,17 @@ class GoogleSyncService
     public static function uploadPdfToDriveAsync(int $dokumenId, ?string $stageFolder = null): void
     {
         if (self::isServerless()) {
-            try {
-                self::uploadPdfToDrive($dokumenId, null, $stageFolder);
-            } catch (\Throwable $e) {
-                Log::warning("Serverless Google uploadPdfToDrive failed: " . $e->getMessage());
+            $runUpload = function () use ($dokumenId, $stageFolder) {
+                try {
+                    self::uploadPdfToDrive($dokumenId, null, $stageFolder);
+                } catch (\Throwable $e) {
+                    Log::warning("Serverless Google uploadPdfToDrive failed: " . $e->getMessage());
+                }
+            };
+            if (function_exists('defer')) {
+                defer($runUpload);
+            } else {
+                $runUpload();
             }
             return;
         }
