@@ -69,7 +69,7 @@
 
             <!-- Hapus Data Karyawan (Massal / Filter) -->
             <button @click="
-                        deleteScope = '{{ ($search || $filterDivisi || $filterDept || !empty($filterSeksi) || $filterGol || $filterAtasan) ? 'filtered' : 'all' }}';
+                        deleteScope = '{{ ($search || $filterDivisi || $filterDept || !empty($filterSeksi) || !empty($filterPosition) || $filterGol || $filterAtasan) ? 'filtered' : 'all' }}';
                         confirmDeleteText = '';
                         deleteBulkModal = true;
                     "
@@ -79,7 +79,7 @@
                 <svg class="w-3.5 h-3.5 text-rose-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
-                @if($search || $filterDivisi || $filterDept || !empty($filterSeksi) || $filterGol || $filterAtasan)
+                @if($search || $filterDivisi || $filterDept || !empty($filterSeksi) || !empty($filterPosition) || $filterGol || $filterAtasan)
                     <span>Hapus Terfilter ({{ $totalCount }})</span>
                 @else
                     <span>Hapus Semua Karyawan</span>
@@ -133,21 +133,21 @@
             <div class="text-[10px] text-slate-500 mt-1 truncate font-medium">Department aktif</div>
         </div>
 
-        <!-- 5. Total POSITION -->
-        <div class="bg-white p-3.5 border border-slate-300 shadow-xs transition" title="Jumlah total position karyawan">
-            <span class="text-[10px] font-black uppercase tracking-wider text-purple-700 block">Total POSITION</span>
+        <!-- 5. Total Division -->
+        <div class="bg-white p-3.5 border border-slate-300 shadow-xs transition" title="Jumlah total division aktif">
+            <span class="text-[10px] font-black uppercase tracking-wider text-purple-700 block">Total Division</span>
             <div class="mt-1.5 flex items-baseline gap-1.5">
-                <span class="text-2xl font-black text-slate-900">{{ $hierarchySummary['total_jabatan'] }}</span>
-                <span class="text-xs font-semibold text-purple-600">position</span>
+                <span class="text-2xl font-black text-slate-900">{{ $hierarchySummary['total_divisi'] }}</span>
+                <span class="text-xs font-semibold text-purple-600">Division</span>
             </div>
-            <div class="text-[10px] text-slate-500 mt-1 truncate font-medium">Posisi / peran kerja</div>
+            <div class="text-[10px] text-slate-500 mt-1 truncate font-medium">Division aktif</div>
         </div>
 
     </div>
 
     <!-- Filter & Search Bar with Clean Slate Borders (Meniru Gambar 2 & Manajemen Akun) -->
     <div class="bg-white border border-slate-300 shadow-sm p-4 overflow-x-auto">
-        <form method="GET" action="{{ route('admin.karyawan') }}" class="flex flex-nowrap items-end gap-3 min-w-max">
+        <form method="GET" action="{{ request()->routeIs('superadmin.*') ? route('superadmin.karyawan') : route('admin.karyawan') }}" class="flex flex-nowrap items-end gap-3 min-w-max">
             
             <!-- Search Input -->
             <div class="w-64 sm:w-72 shrink-0">
@@ -195,6 +195,17 @@
                 </select>
             </div>
 
+            <!-- Filter Position -->
+            <div class="w-40 shrink-0">
+                <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">Position</label>
+                <select name="position" onchange="this.form.submit()" class="w-full text-xs font-semibold text-slate-700 border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs cursor-pointer">
+                    <option value="">Semua Position</option>
+                    @foreach($positionList ?? [] as $pos)
+                    <option value="{{ $pos }}" {{ ($filterPosition ?? '') === $pos ? 'selected' : '' }}>{{ $pos }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <!-- Filter KJ / Golongan -->
             <div class="w-36 shrink-0">
                 <label class="block text-[10px] font-bold text-slate-700 uppercase tracking-wider mb-1">KJ / Golongan</label>
@@ -209,9 +220,9 @@
             <!-- Hidden Submit for Enter Key & Action Shortcuts -->
             <button type="submit" class="hidden" tabindex="-1"></button>
 
-            @if($search || $filterDivisi || $filterDept || !empty($filterSeksi) || $filterGol || $filterAtasan)
+            @if($search || $filterDivisi || $filterDept || !empty($filterSeksi) || !empty($filterPosition) || $filterGol || $filterAtasan)
             <div class="flex items-center gap-1.5 shrink-0">
-                <a href="{{ route('admin.karyawan') }}"
+                <a href="{{ request()->routeIs('superadmin.*') ? route('superadmin.karyawan') : route('admin.karyawan') }}"
                    class="px-3.5 py-2 border border-rose-300 bg-rose-50 text-[#92302e] text-xs font-bold hover:bg-rose-100 transition shadow-2xs flex items-center gap-1 whitespace-nowrap">
                     <span>✕</span> Reset Filter
                 </a>

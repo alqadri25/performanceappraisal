@@ -181,6 +181,7 @@ class AdminController extends Controller
         $filterDivisi = trim($request->input('divisi', ''));
         $filterDept = trim($request->input('departemen', ''));
         $filterSeksi = trim($request->input('seksi', ''));
+        $filterPosition = trim($request->input('position', ''));
         $filterGol = trim($request->input('golongan', ''));
         $filterAtasan = trim($request->input('atasan', ''));
 
@@ -316,6 +317,8 @@ class AdminController extends Controller
         $totalSectCount = count($uniqueSect);
         $totalDeptCount = count($uniqueDept);
         $totalJabatanCount = count($uniqueJabatan);
+        $positionList = array_keys($uniqueJabatan);
+        sort($positionList, SORT_NATURAL | SORT_FLAG_CASE);
 
         $hierarchySummary = [
             'total' => $totalKaryawanPerusahaan,
@@ -323,6 +326,7 @@ class AdminController extends Controller
             'total_bagian' => $totalBagianCount,
             'total_sect' => $totalSectCount,
             'total_dept' => $totalDeptCount,
+            'total_divisi' => count($divisiList),
             'total_jabatan' => $totalJabatanCount,
             'total_foreman' => $totalForemanUsers,
             'total_section_head' => $totalSectionHeadUsers,
@@ -370,6 +374,11 @@ class AdminController extends Controller
                 $sect = strtoupper(trim((string)($k['nama_sect'] ?? ($k['seksi'] ?? ''))));
                 return strcasecmp($sect, $filterSeksi) === 0;
             });
+        }
+
+        // Apply Position Filter
+        if ($filterPosition !== '') {
+            $filtered = array_filter($filtered, fn($k) => strcasecmp(trim((string)($k['jabatan'] ?? '')), $filterPosition) === 0);
         }
 
         // Apply Golongan / KJ Filter
@@ -546,6 +555,8 @@ class AdminController extends Controller
             'filterDept',
             'filterSeksi',
             'seksiList',
+            'filterPosition',
+            'positionList',
             'filterGol',
             'filterAtasan'
         ))->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
