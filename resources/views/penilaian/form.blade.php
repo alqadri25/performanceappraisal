@@ -2274,16 +2274,6 @@
                             <span class="flex-1 text-center font-bold">
                                 {{ $isGol4Up ? (($formSettings['judul_evaluasi_potensi'] ?? 'INDIKATOR EVALUASI POTENSI KARYAWAN') . ' / 従業員の発展') : ($formSettings['judul_evaluasi_potensi'] ?? 'INDIKATOR EVALUASI POTENSI KARYAWAN') }}
                             </span>
-                            @if($canEditIndikator)
-                            <button type="button" 
-                                    @click="manualSaveIndikator()" 
-                                    :disabled="isSavingIndikator"
-                                    title="Klik untuk menyimpan indikator potensi karyawan sekarang"
-                                    class="no-print inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10.5px] font-bold text-white bg-[#92302e] hover:bg-[#7e2524] shadow-sm transition-all flex-shrink-0 cursor-pointer">
-                                <span x-show="!isSavingIndikator">💾 Simpan</span>
-                                <span x-show="isSavingIndikator">⏳ Menyimpan...</span>
-                            </button>
-                            @endif
                         </div>
 
                         <!-- Real-time Auto-Save Status Bar -->
