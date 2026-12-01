@@ -405,37 +405,26 @@
     <!-- 5. Target Penilaian Divisi (Compact Summary Table - Semua Divisi) -->
     <div class="bg-white rounded-none border border-slate-300 shadow-sm flex flex-col justify-between min-w-0">
         <div>
-            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70">
                 <div>
-                    <h3 class="text-base sm:text-lg font-extrabold text-slate-900">
+                    <h3 class="text-sm font-bold text-slate-900">
                         Target Penilaian Divisi
                     </h3>
-                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                    <p class="text-xs text-slate-500 mt-0.5">
                         Target kuota penilaian seluruh divisi berdasarkan kategori grade dan progres penyelesaian penilaian.
                     </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                    <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-blue-50 text-blue-800 border border-blue-200">
-                        Total Target: {{ $sumDivTargets }} Orang
-                    </span>
-                    <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Sudah Dinilai (All): {{ $sumActual }} Orang
-                    </span>
-                    <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-rose-50 text-[#92302e] border border-rose-200">
-                        Sudah Dinilai (Anda): {{ $sumActualAnda }} Orang
-                    </span>
                 </div>
             </div>
 
             <div class="p-4">
                 <div class="overflow-x-auto border border-slate-300">
-                    <table class="w-full text-left text-sm border-collapse whitespace-nowrap">
+                    <table class="w-full text-left text-xs border-collapse whitespace-nowrap">
                         <thead>
-                            <tr class="border-b border-slate-300 text-slate-700 font-extrabold bg-slate-100 text-xs sm:text-sm uppercase tracking-wider">
-                                <th class="py-3 px-4 border-r border-slate-300">Kategori Nilai</th>
-                                <th class="py-3 px-4 text-center border-r border-slate-300 w-40">Target Kuota</th>
-                                <th class="py-3 px-4 text-center border-r border-slate-300 w-44">SUDAH DINILAI (ALL)</th>
-                                <th class="py-3 px-4 text-center w-44">SUDAH DINILAI (ANDA)</th>
+                            <tr class="border-b border-slate-300 text-slate-700 font-bold bg-slate-100/90 text-[11px] uppercase tracking-wider">
+                                <th class="py-3 px-3 border-r border-slate-300">Kategori Nilai</th>
+                                <th class="py-3 px-3 text-center border-r border-slate-300 w-36">Target Kuota</th>
+                                <th class="py-3 px-3 text-center border-r border-slate-300 w-40">SUDAH DINILAI (ALL)</th>
+                                <th class="py-3 px-3 text-center w-40">SUDAH DINILAI (ANDA)</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 bg-white">
@@ -452,39 +441,39 @@
                             @endphp
                             @foreach($divGradeRows as $gr)
                             <tr class="hover:bg-slate-50 transition-colors">
-                                <td class="py-3 px-4 font-bold border-r border-slate-200">
-                                    <div class="flex items-center gap-2.5">
-                                        <span class="w-8 h-8 rounded-none border flex items-center justify-center font-black text-sm font-mono {{ $gr['badge'] }}">
+                                <td class="py-2.5 px-3 font-semibold border-r border-slate-200">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-7 h-7 rounded-none border flex items-center justify-center font-black text-xs font-mono {{ $gr['badge'] }}">
                                             {{ $gr['code'] }}
                                         </span>
-                                        <span class="text-sm sm:text-base font-bold text-slate-900">{{ $gr['label'] }}</span>
+                                        <span class="text-xs font-bold text-slate-900">{{ $gr['label'] }}</span>
                                     </div>
                                 </td>
-                                <td class="py-3 px-4 text-slate-900 font-extrabold text-center border-r border-slate-200 font-mono text-base sm:text-lg">
-                                    {{ $gr['target'] }} <span class="text-xs sm:text-sm text-slate-500 font-medium">Orang</span>
+                                <td class="py-2.5 px-3 text-slate-900 font-bold text-center border-r border-slate-200 font-mono text-xs">
+                                    {{ $gr['target'] }} <span class="text-[11px] text-slate-500 font-normal">Orang</span>
                                 </td>
-                                <td class="py-3 px-4 {{ $gr['actText'] }} font-black text-center border-r border-slate-200 font-mono text-base sm:text-lg">
-                                    {{ $gr['all'] }} <span class="text-xs sm:text-sm {{ $gr['subText'] }} font-medium">Orang</span>
+                                <td class="py-2.5 px-3 {{ $gr['actText'] }} font-bold text-center border-r border-slate-200 font-mono text-xs">
+                                    {{ $gr['all'] }} <span class="text-[11px] {{ $gr['subText'] }} font-normal">Orang</span>
                                 </td>
-                                <td class="py-3 px-4 {{ $gr['actText'] }} font-black text-center font-mono text-base sm:text-lg">
-                                    {{ $gr['anda'] }} <span class="text-xs sm:text-sm {{ $gr['subText'] }} font-medium">Orang</span>
+                                <td class="py-2.5 px-3 {{ $gr['actText'] }} font-bold text-center font-mono text-xs">
+                                    {{ $gr['anda'] }} <span class="text-[11px] {{ $gr['subText'] }} font-normal">Orang</span>
                                 </td>
                             </tr>
                             @endforeach
                         </tbody>
                         <tfoot class="bg-slate-100/90 font-bold border-t-2 border-slate-300 text-slate-900">
                             <tr>
-                                <td class="py-3.5 px-4 border-r border-slate-300 uppercase tracking-wider text-xs sm:text-sm font-black">
+                                <td class="py-3 px-3 border-r border-slate-300 uppercase tracking-wider text-[11px] font-black">
                                     TOTAL PENILAIAN
                                 </td>
-                                <td class="py-3.5 px-4 text-center border-r border-slate-300 font-mono text-base sm:text-lg font-black text-slate-900">
-                                    {{ $sumDivTargets }} <span class="text-xs sm:text-sm text-slate-500 font-semibold">Orang</span>
+                                <td class="py-3 px-3 text-center border-r border-slate-300 font-mono text-xs font-black text-slate-900">
+                                    {{ $sumDivTargets }} <span class="text-[11px] text-slate-500 font-normal">Orang</span>
                                 </td>
-                                <td class="py-3.5 px-4 text-center border-r border-slate-300 font-mono text-base sm:text-lg font-black text-emerald-700">
-                                    {{ $sumActual }} <span class="text-xs sm:text-sm text-emerald-700/70 font-semibold">Orang</span>
+                                <td class="py-3 px-3 text-center border-r border-slate-300 font-mono text-xs font-black text-emerald-700">
+                                    {{ $sumActual }} <span class="text-[11px] text-emerald-700/70 font-normal">Orang</span>
                                 </td>
-                                <td class="py-3.5 px-4 text-center font-mono text-base sm:text-lg font-black text-[#92302e]">
-                                    {{ $sumActualAnda }} <span class="text-xs sm:text-sm text-[#92302e]/70 font-semibold">Orang</span>
+                                <td class="py-3 px-3 text-center font-mono text-xs font-black text-[#92302e]">
+                                    {{ $sumActualAnda }} <span class="text-[11px] text-[#92302e]/70 font-normal">Orang</span>
                                 </td>
                             </tr>
                         </tfoot>
