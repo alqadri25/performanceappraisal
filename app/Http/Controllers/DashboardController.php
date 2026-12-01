@@ -2790,10 +2790,12 @@ class DashboardController extends Controller
             'total' => $sumTargetCompanyS + $sumTargetCompanyA + $sumTargetCompanyB + $sumTargetCompanyC + $sumTargetCompanyK,
         ];
 
-        // Total Penilaian Company (S, A, B, C, K distribution - synced from Dokumen_Dinilai)
+        // Total Penilaian Company (S, AS, A, B+, B, C, K distribution - synced from Dokumen_Dinilai)
         $totalPenilaianCompany = [
             'S' => 0,
+            'AS' => 0,
             'A' => 0,
+            'B+' => 0,
             'B' => 0,
             'C' => 0,
             'K' => 0,
@@ -2808,13 +2810,83 @@ class DashboardController extends Controller
             if (isset($dokumenDinilaiMap[$nrpStr])) {
                 $doc = $docsByNrp[$nrpStr] ?? null;
                 $score = $doc['total_nilai'] ?? 0;
-                $g = $doc['docking_final'] ?? (($score > 0) ? $this->calcService->scoreToGrade($score) : ($doc['grade_original'] ?? 'B'));
-                if ($g === 'AS') $g = 'A';
-                if ($g === 'B+') $g = 'B';
+                $g = strtoupper(trim((string)($doc['docking_final'] ?? (($score > 0) ? $this->calcService->scoreToGrade($score) : ($doc['grade_original'] ?? 'B')))));
                 if (isset($totalPenilaianCompany[$g])) {
                     $totalPenilaianCompany[$g]++;
                 } else {
                     $totalPenilaianCompany['B']++;
+                }
+            }
+        }
+
+        $adminTargetDivRows = collect();
+        $adminTargetDivStatusMap = [];
+        $totalTargetCompany7 = [
+            'S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0,
+        ];
+        if ($user->isAdmin() || $user->isSuperadmin() || $user->isHr()) {
+            \App\Services\GoogleSyncService::buildTargetDivisionRows();
+            if (\Illuminate\Support\Facades\Schema::hasTable('targetdivision')) {
+                $adminTargetDivRows = DB::table('targetdivision')
+                    ->where('divisi', '!=', 'TOTAL')
+                    ->orderBy('divisi')
+                    ->get();
+                $totalDivRow = DB::table('targetdivision')->where('divisi', 'TOTAL')->first();
+                if ($totalDivRow) {
+                    $totalTargetCompany7 = [
+                        'S' => (int)($totalDivRow->target_s ?? 0),
+                        'AS' => (int)($totalDivRow->target_as ?? 0),
+                        'A' => (int)($totalDivRow->target_a ?? 0),
+                        'B+' => (int)($totalDivRow->target_bplus ?? 0),
+                        'B' => (int)($totalDivRow->target_b ?? 0),
+                        'C' => (int)($totalDivRow->target_c ?? 0),
+                        'K' => (int)($totalDivRow->target_k ?? 0),
+                        'total' => (int)($totalDivRow->total_target ?? 0),
+                    ];
+                }
+            }
+
+            $docsWithNilai = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+                ? array_flip(DB::table('nilai')->distinct()->pluck('dokumen_id')->toArray())
+                : [];
+            $docsWithTtd = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+                ? array_flip(DB::table('tanda_tangan')->distinct()->pluck('dokumen_id')->toArray())
+                : [];
+
+            $divProcessStats = [];
+            foreach ($allKaryawan as $kd) {
+                $kf = strtoupper(trim((string)($kd['kode_form'] ?? \App\Http\Controllers\PenilaianController::determineKodeForm($kd))));
+                if (!str_starts_with($kf, '07-006')) {
+                    continue;
+                }
+                $div = trim((string)($kd['division'] ?? ''));
+                if (!$div || $div === '-') {
+                    $div = 'GENERAL AFFAIRS DIV';
+                }
+                if (!isset($divProcessStats[$div])) {
+                    $divProcessStats[$div] = ['total' => 0, 'started' => 0, 'final' => 0];
+                }
+                $divProcessStats[$div]['total']++;
+                $docItem = $docsByNrp[(string)($kd['nrp'] ?? '')] ?? null;
+                $docItemId = $docItem['id'] ?? null;
+                $docItemStatus = strtolower(trim((string)($docItem['status'] ?? 'belum_ada')));
+                $hasStarted = ($docItemId && (isset($docsWithNilai[$docItemId]) || isset($docsWithTtd[$docItemId])))
+                    || ($docItem && !empty($docItem['total_nilai']) && (float)$docItem['total_nilai'] > 0)
+                    || $docItemStatus === 'selesai';
+                if ($hasStarted) {
+                    $divProcessStats[$div]['started']++;
+                }
+                if ($docItemStatus === 'selesai') {
+                    $divProcessStats[$div]['final']++;
+                }
+            }
+            foreach ($divProcessStats as $dName => $pst) {
+                if ($pst['total'] > 0 && $pst['final'] >= $pst['total']) {
+                    $adminTargetDivStatusMap[$dName] = 'Selesai Di Proses';
+                } elseif ($pst['started'] > 0 || $pst['final'] > 0) {
+                    $adminTargetDivStatusMap[$dName] = 'Sementara Di Proses';
+                } else {
+                    $adminTargetDivStatusMap[$dName] = 'Belum Di Proses';
                 }
             }
         }
@@ -2954,6 +3026,9 @@ class DashboardController extends Controller
             'adminHierarchy',
             'aktivitasDivisi',
             'totalPenilaianCompany',
+            'totalTargetCompany7',
+            'adminTargetDivRows',
+            'adminTargetDivStatusMap',
             'ringkasanDivisi',
             'totalTargetCompany',
             'superadminStats',

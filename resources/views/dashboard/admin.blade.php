@@ -200,27 +200,22 @@
         </div>
     </div>
 
-    <!-- ========================================================================= -->
-    <!-- TABEL 1: DISTRIBUSI HIERARKI PENILAI & KARYAWAN BINAAN                    -->
-    <!-- (Tabel Lengkap Detail: Foreman, Section Head, Dept Head)                  -->
-    <!-- ========================================================================= -->
-    <div id="tabel-hierarki" class="bg-white rounded-none border border-slate-300 shadow-sm overflow-hidden">
+    <!-- Middle Card: Aktivitas Penilaian (Tabel Progress per Departemen) -->
+    <div class="bg-white rounded-none border border-slate-300 shadow-sm overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/60">
             <div>
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-none bg-[#92302e]"></span>
-                    <h2 class="text-sm font-black text-slate-900 uppercase tracking-wider">
-                        Distribusi Hierarki Penilai &amp; Karyawan Binaan
-                    </h2>
+                    <h3 class="text-sm font-black text-slate-900 uppercase tracking-wider">
+                        Aktivitas Penilaian
+                    </h3>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Struktur evaluasi bertingkat riil sesuai Master Karyawan (Total: <strong>{{ $adminStats['total_karyawan'] }}</strong> Karyawan)
+                    Perbandingan target kuota dan realisasi penilaian per departemen (Data Riil)
                 </p>
             </div>
-            <a href="{{ route('admin.karyawan') }}" 
-               class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-xs font-bold text-[#92302e] shadow-2xs transition">
-                <span>Buka Master Karyawan</span>
-                <span>&rarr;</span>
+            <a href="{{ route('admin.karyawan') }}" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 underline">
+                Lihat Karyawan &rarr;
             </a>
         </div>
 
@@ -228,276 +223,41 @@
             <table class="w-full text-left text-xs border-collapse border border-slate-300">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-bold text-[11px] uppercase tracking-wider">
-                        <th class="py-3 px-3.5 border border-slate-300 text-center w-12 whitespace-nowrap">No</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">Tingkat / Level</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">NRP</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">Nama Penilai</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">Division</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">Department</th>
-                        <th class="py-3 px-3.5 border border-slate-300 whitespace-nowrap">Section</th>
-                        <th class="py-3 px-3.5 border border-slate-300 text-center whitespace-nowrap">Total Binaan</th>
-                        <th class="py-3 px-3.5 border border-slate-300 text-center w-24 whitespace-nowrap">Aksi</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center w-10 whitespace-nowrap">No</th>
+                        <th class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Departemen</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Target</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">Sudah Dinilai</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center text-amber-800 whitespace-nowrap">Belum Dinilai</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap w-48">Progress</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    
-                    <!-- 1. TINGKAT FOREMAN (Penilai Pertama) -->
-                    <tr class="bg-blue-50/70 font-bold text-blue-900 border-t-2 border-b border-blue-200">
-                        <td colspan="9" class="py-2.5 px-3.5 border border-slate-300">
-                            <div class="flex items-center justify-between">
-                                <span class="flex items-center gap-2 text-xs uppercase tracking-wider">
-                                    <span class="w-2 h-2 rounded-none bg-blue-600"></span>
-                                    <span>1. Tingkat Foreman &bull; {{ count($adminHierarchy['foremen_list'] ?? []) }} Akun Penilai Riil</span>
-                                </span>
-                                <span class="text-[11px] font-bold text-blue-800">
-                                    Total Binaan: {{ array_sum(array_column($adminHierarchy['foremen_list'] ?? [], 'count')) }} orang
-                                </span>
-                            </div>
-                        </td>
-                    </tr>
-                    @php $rowNo = 1; @endphp
-                    @forelse($adminHierarchy['foremen_list'] ?? [] as $f)
+                    @forelse($aktivitasDivisi as $idx => $div)
                     <tr class="hover:bg-slate-50 transition-colors">
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-500 font-mono">{{ $rowNo++ }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">
-                                Foreman
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap">{{ $f['nrp'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $f['nama'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $f['division'] ?? 'PRODUCTION A DIV' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-semibold text-slate-800 whitespace-nowrap">{{ $f['departemen'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $f['seksi'] ?: '-' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center font-black text-slate-900 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none bg-slate-100 font-black text-slate-900">
-                                {{ $f['count'] }} binaan
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center whitespace-nowrap">
-                            <a href="{{ route('admin.karyawan', ['search' => $f['nama']]) }}" 
-                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-bold text-[#92302e] shadow-2xs transition">
-                                <span>Lihat</span>
-                                <span>&rarr;</span>
-                            </a>
+                        <td class="py-2 px-3 border border-slate-300 text-center text-slate-500 font-mono">{{ $idx + 1 }}</td>
+                        <td class="py-2 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $div['kode'] }}</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-slate-800 whitespace-nowrap">{{ $div['target'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-emerald-700 whitespace-nowrap">{{ $div['dinilai'] }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 text-center font-bold text-amber-700 whitespace-nowrap">{{ $div['belum'] ?? max(0, $div['target'] - $div['dinilai']) }} org</td>
+                        <td class="py-2 px-3 border border-slate-300 whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-2">
+                                <div class="w-24 bg-slate-200 h-2 rounded-none overflow-hidden">
+                                    <div class="bg-blue-500 h-2" style="width: {{ min(100, (int)$div['persentase']) }}%"></div>
+                                </div>
+                                <span class="font-black text-slate-900 w-10 text-right">{{ $div['persentase'] }}%</span>
+                            </div>
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="9" class="py-3 px-3.5 border border-slate-300 text-center text-slate-400">Tidak ada data foreman.</td>
+                        <td colspan="6" class="py-6 px-3.5 border border-slate-300 text-center text-slate-400 font-medium">
+                            Belum ada data aktivitas departemen (Data Karyawan Kosong)
+                        </td>
                     </tr>
                     @endforelse
-
-                    <!-- 2. TINGKAT SECTION HEAD (Penilai Seksi) -->
-                    <tr class="bg-amber-50/70 font-bold text-amber-900 border-t-2 border-b border-amber-200">
-                        <td colspan="9" class="py-2.5 px-3.5 border border-slate-300">
-                            <div class="flex items-center justify-between">
-                                <span class="flex items-center gap-2 text-xs uppercase tracking-wider">
-                                    <span class="w-2 h-2 rounded-none bg-amber-600"></span>
-                                    <span>2. Tingkat Section Head &bull; {{ count($adminHierarchy['section_heads_list'] ?? []) }} Penilai Seksi</span>
-                                </span>
-                                <span class="text-[11px] font-bold text-amber-800">
-                                    Total Karyawan Binaan: {{ array_sum(array_column($adminHierarchy['section_heads_list'] ?? [], 'count')) }} orang
-                                </span>
-                            </div>
-                        </td>
-                    </tr>
-                    @forelse($adminHierarchy['section_heads_list'] ?? [] as $sh)
-                    <tr class="hover:bg-slate-50 transition-colors">
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-500 font-mono">{{ $rowNo++ }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                                Section Head
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap">{{ $sh['nrp'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $sh['nama'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $sh['division'] ?? 'PRODUCTION A DIV' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-semibold text-slate-800 whitespace-nowrap">{{ $sh['departemen'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $sh['seksi'] ?: '-' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center font-black text-slate-900 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none bg-slate-100 font-black text-slate-900">
-                                {{ $sh['count'] }} karyawan
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center whitespace-nowrap">
-                            <a href="{{ route('admin.karyawan', ['search' => $sh['nama']]) }}" 
-                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-bold text-[#92302e] shadow-2xs transition">
-                                <span>Lihat</span>
-                                <span>&rarr;</span>
-                            </a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="9" class="py-3 px-3.5 border border-slate-300 text-center text-slate-400">Tidak ada data section head.</td>
-                    </tr>
-                    @endforelse
-
-                    <!-- 3. TINGKAT DEPT HEAD (Penilai Final) -->
-                    <tr class="bg-emerald-50/70 font-bold text-emerald-900 border-t-2 border-b border-emerald-200">
-                        <td colspan="9" class="py-2.5 px-3.5 border border-slate-300">
-                            <div class="flex items-center justify-between">
-                                <span class="flex items-center gap-2 text-xs uppercase tracking-wider">
-                                    <span class="w-2 h-2 rounded-none bg-emerald-600"></span>
-                                    <span>3. Tingkat Dept Head &bull; {{ count($adminHierarchy['dept_heads_list'] ?? []) }} Penilai Final</span>
-                                </span>
-                                <span class="text-[11px] font-bold text-emerald-800">
-                                    Penilai Tingkat Departemen
-                                </span>
-                            </div>
-                        </td>
-                    </tr>
-                    @forelse($adminHierarchy['dept_heads_list'] ?? [] as $dh)
-                    <tr class="hover:bg-slate-50 transition-colors">
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-500 font-mono">{{ $rowNo++ }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                                Dept Head
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap">{{ $dh['nrp'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $dh['nama'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $dh['division'] ?? 'PRODUCTION A DIV' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-semibold text-slate-800 whitespace-nowrap">{{ $dh['departemen'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $dh['seksi'] ?: '-' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center font-black text-slate-900 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none bg-slate-100 font-black text-slate-900">
-                                {{ $dh['count'] }} karyawan
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center whitespace-nowrap">
-                            <a href="{{ route('admin.karyawan', ['search' => $dh['nama']]) }}" 
-                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-bold text-[#92302e] shadow-2xs transition">
-                                <span>Lihat</span>
-                                <span>&rarr;</span>
-                            </a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="9" class="py-3 px-3.5 border border-slate-300 text-center text-slate-400">Tidak ada data dept head.</td>
-                    </tr>
-                    @endforelse
-
-                    <!-- 4. TINGKAT DIVISION HEAD (Penilai Eksekutif Divisi) -->
-                    <tr class="bg-purple-50/70 font-bold text-purple-900 border-t-2 border-b border-purple-200">
-                        <td colspan="9" class="py-2.5 px-3.5 border border-slate-300">
-                            <div class="flex items-center justify-between">
-                                <span class="flex items-center gap-2 text-xs uppercase tracking-wider">
-                                    <span class="w-2 h-2 rounded-none bg-purple-600"></span>
-                                    <span>4. Tingkat Division Head &bull; {{ count($adminHierarchy['div_heads_list'] ?? []) }} Penilai Eksekutif Divisi</span>
-                                </span>
-                                <span class="text-[11px] font-bold text-purple-800">
-                                    Persetujuan Tingkat Divisi / BOD
-                                </span>
-                            </div>
-                        </td>
-                    </tr>
-                    @forelse($adminHierarchy['div_heads_list'] ?? [] as $divH)
-                    <tr class="hover:bg-slate-50 transition-colors">
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-500 font-mono">{{ $rowNo++ }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
-                                Division Head
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-mono font-bold text-slate-800 whitespace-nowrap">{{ $divH['nrp'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $divH['nama'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $divH['division'] ?? 'PRODUCTION A DIV' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 font-semibold text-slate-800 whitespace-nowrap">{{ $divH['departemen'] }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $divH['seksi'] ?: 'Seluruh Seksi' }}</td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center font-black text-slate-900 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-none bg-slate-100 font-black text-slate-900">
-                                {{ $divH['count'] }} karyawan
-                            </span>
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center whitespace-nowrap">
-                            <a href="{{ route('admin.karyawan', ['search' => $divH['nama']]) }}" 
-                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-none bg-white border border-slate-300 hover:bg-slate-50 text-[11px] font-bold text-[#92302e] shadow-2xs transition">
-                                <span>Lihat</span>
-                                <span>&rarr;</span>
-                            </a>
-                        </td>
-                    </tr>
-                    @empty
-                    <tr>
-                        <td colspan="9" class="py-3 px-3.5 border border-slate-300 text-center text-slate-400">Tidak ada data division head.</td>
-                    </tr>
-                    @endforelse
-
                 </tbody>
-                <tfoot>
-                    <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300 text-xs">
-                        <td colspan="7" class="py-2.5 px-3.5 border border-slate-300 uppercase tracking-wider text-[11px]">
-                            Total Akun Penilai Terdata Sesuai Hierarki Master Karyawan
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-900 font-black">
-                            {{ $adminStats['total_karyawan'] }}
-                        </td>
-                        <td class="py-2.5 px-3.5 border border-slate-300 text-center text-slate-400">
-                            -
-                        </td>
-                    </tr>
-                </tfoot>
             </table>
         </div>
-    </div>
-
-    <!-- Middle Card: Aktivitas Penilaian (Aktivitas per Divisi / Departemen) -->
-    <div class="bg-white rounded-none p-5 border border-slate-300 shadow-sm space-y-4">
-        
-        <!-- Header & Controls -->
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-                <h3 class="text-sm font-bold text-slate-800 tracking-tight">
-                    Aktivitas Penilaian
-                </h3>
-                <p class="text-[11px] text-slate-400 font-medium">
-                    Perbandingan target kuota dan realisasi penilaian per divisi &amp; departemen (Data Riil)
-                </p>
-            </div>
-
-            <div class="flex items-center gap-3">
-                <!-- Legend -->
-                <div class="flex items-center gap-3 text-xs">
-                    <span class="inline-flex items-center gap-1.5 text-slate-600 font-medium">
-                        <span class="w-2.5 h-2.5 rounded-none bg-[#f87171]"></span>
-                        <span>Target</span>
-                    </span>
-                    <span class="inline-flex items-center gap-1.5 text-slate-600 font-medium">
-                        <span class="w-2.5 h-2.5 rounded-none bg-[#60a5fa]"></span>
-                        <span>Sudah Dinilai</span>
-                    </span>
-                </div>
-
-                <!-- Link to Master Karyawan -->
-                <a href="{{ route('admin.karyawan') }}" class="text-xs font-bold text-emerald-700 hover:text-emerald-800 underline">
-                    Lihat Karyawan &rarr;
-                </a>
-            </div>
-        </div>
-
-        <!-- Division KPI Pills -->
-        <div class="grid grid-cols-2 md:grid-flow-col md:auto-cols-fr gap-2 pt-1">
-            @forelse($aktivitasDivisi as $div)
-            <div class="p-2.5 rounded-none bg-slate-50 border border-slate-300 text-center">
-                <span class="text-[10px] font-black text-slate-700 uppercase block truncate">{{ $div['kode'] }}</span>
-                <span class="text-sm font-black text-slate-900 mt-0.5 block">{{ $div['persentase'] }}%</span>
-                <span class="text-[10px] text-slate-500 block font-medium">{{ $div['dinilai'] }} / {{ $div['target'] }} org</span>
-            </div>
-            @empty
-            <div class="col-span-full py-2 text-center text-xs text-slate-400 font-medium">
-                Belum ada data aktivitas divisi (Data Karyawan Kosong)
-            </div>
-            @endforelse
-        </div>
-
-        <!-- Bar Chart Canvas -->
-        <div class="h-60 sm:h-72 w-full pt-2">
-            <canvas id="adminAktivitasChart"></canvas>
-        </div>
-
     </div>
 
     <!-- ========================================================================= -->
@@ -514,7 +274,7 @@
                     </h3>
                 </div>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Monitoring realisasi target, kuota nilai (S, A, B, C, K), dan atasan penilai per unit terhubung langsung ke Master Karyawan
+                    Rekapitulasi realisasi penilaian final per divisi terhubung dengan TARGETDIVISION (S, AS, A, B+, B, C, K)
                 </p>
             </div>
             <div class="flex items-center gap-2">
@@ -522,197 +282,129 @@
                     <span>Aturan Kuota</span>
                     <span>&rarr;</span>
                 </a>
-                <a href="{{ route('admin.divisiDepartemen') }}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#92302e] hover:bg-[#7e2524] text-xs font-bold text-white shadow-2xs transition">
-                    <span>Kelola Divisi</span>
+                <a href="{{ route('admin.targetDivisi') }}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-[#92302e] hover:bg-[#7e2524] text-xs font-bold text-white shadow-2xs transition">
+                    <span>Target Divisi</span>
                     <span>&rarr;</span>
                 </a>
             </div>
         </div>
 
+        @php
+            $dashDivRows = $adminTargetDivRows ?? collect();
+            $dashDivPop = $dashDivRows->sum('total_karyawan_07006');
+            $dashDivS = $dashDivRows->sum('actual_s');
+            $dashDivAS = $dashDivRows->sum('actual_as');
+            $dashDivA = $dashDivRows->sum('actual_a');
+            $dashDivBP = $dashDivRows->sum('actual_bplus');
+            $dashDivB = $dashDivRows->sum('actual_b');
+            $dashDivC = $dashDivRows->sum('actual_c');
+            $dashDivK = $dashDivRows->sum('actual_k');
+            $dashDivAct = $dashDivRows->sum('total_actual');
+            $dashDivBlm = max(0, $dashDivPop - $dashDivAct);
+            $dashDivPct = $dashDivPop > 0 ? (int)round(($dashDivAct / $dashDivPop) * 100) : 0;
+            $dashDivStartedAny = collect($adminTargetDivStatusMap ?? [])->contains(fn($st) => in_array($st, ['Sementara Di Proses', 'Selesai Di Proses'], true));
+            $dashDivOverallStatus = ($dashDivPop > 0 && $dashDivAct >= $dashDivPop)
+                ? 'Selesai Di Proses'
+                : ($dashDivStartedAny ? 'Sementara Di Proses' : 'Belum Di Proses');
+            $dashDivOverallClass = match ($dashDivOverallStatus) {
+                'Selesai Di Proses' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                'Sementara Di Proses' => 'bg-amber-50 text-amber-700 border-amber-200',
+                default => 'bg-slate-100 text-slate-600 border-slate-300',
+            };
+        @endphp
+
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs border-collapse border border-slate-300">
                 <thead>
                     <tr class="bg-slate-100 text-slate-700 font-bold text-[11px] uppercase tracking-wider">
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 text-center w-10 whitespace-nowrap">No</th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Division</th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Department</th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Atasan &amp; Penilai</th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Total Karyawan</th>
-                        <th colspan="3" class="py-1.5 px-3 border border-slate-300 text-center bg-blue-50/70 text-blue-900 whitespace-nowrap">
-                            Progres Penilaian
-                        </th>
-                        <th colspan="5" class="py-1.5 px-3 border border-slate-300 text-center bg-amber-50/70 text-amber-900 whitespace-nowrap">
-                            Target Kuota Nilai (Headcount)
-                        </th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Status</th>
-                        <th rowspan="2" class="py-2.5 px-3 border border-slate-300 text-center w-16 whitespace-nowrap">Aksi</th>
-                    </tr>
-                    <tr class="bg-slate-50 text-slate-700 font-bold text-[10px] uppercase tracking-wider">
-                        <!-- Progres sub-headers -->
-                        <th class="py-2 px-2.5 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">Sudah</th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-center text-amber-800 whitespace-nowrap">Belum</th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-right whitespace-nowrap">Realisasi</th>
-                        <!-- Target Kuota sub-headers -->
-                        <th class="py-2 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-emerald-50/40 text-emerald-800">
-                            <span class="inline-block px-1.5 py-0.5 rounded-none bg-emerald-100 text-emerald-800 font-black">S</span>
-                        </th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-blue-50/40 text-blue-800">
-                            <span class="inline-block px-1.5 py-0.5 rounded-none bg-blue-100 text-blue-800 font-black">A</span>
-                        </th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-amber-50/40 text-amber-800">
-                            <span class="inline-block px-1.5 py-0.5 rounded-none bg-amber-100 text-amber-800 font-black">B</span>
-                        </th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-orange-50/40 text-orange-800">
-                            <span class="inline-block px-1.5 py-0.5 rounded-none bg-orange-100 text-orange-800 font-black">C</span>
-                        </th>
-                        <th class="py-2 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-red-50/40 text-red-800">
-                            <span class="inline-block px-1.5 py-0.5 rounded-none bg-red-100 text-red-800 font-black">K</span>
-                        </th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center w-10 whitespace-nowrap">No</th>
+                        <th class="py-2.5 px-3 border border-slate-300 whitespace-nowrap">Nama Divisi</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Populasi 07-006</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-emerald-50/40 text-emerald-800">Grade S</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-teal-50/40 text-teal-800">Grade AS</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-blue-50/40 text-blue-800">Grade A</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-indigo-50/40 text-indigo-800">Grade B+</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-amber-50/40 text-amber-800">Grade B</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-orange-50/40 text-orange-800">Grade C</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap bg-red-50/40 text-red-800">Grade K</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center text-emerald-800 whitespace-nowrap">Sudah Dinilai</th>
+                        <th class="py-2.5 px-2.5 border border-slate-300 text-center text-amber-800 whitespace-nowrap">Belum Dinilai</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap">Progres</th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @php $rdNo = 1; @endphp
-                    @forelse($ringkasanDivisi as $r)
+                    @forelse($dashDivRows as $idx => $dr)
+                    @php
+                        $pop = (int)($dr->total_karyawan_07006 ?? 0);
+                        $act = (int)($dr->total_actual ?? 0);
+                        $blm = max(0, $pop - $act);
+                        $pct = $pop > 0 ? (int)round(($act / $pop) * 100) : 0;
+                        $stLabel = ($adminTargetDivStatusMap ?? [])[$dr->divisi] ?? 'Belum Di Proses';
+                        $stClass = match ($stLabel) {
+                            'Selesai Di Proses' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                            'Sementara Di Proses' => 'bg-amber-50 text-amber-700 border-amber-200',
+                            default => 'bg-slate-100 text-slate-600 border-slate-300',
+                        };
+                    @endphp
                     <tr class="hover:bg-slate-50 transition-colors">
-                        <!-- No -->
-                        <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 font-mono">{{ $rdNo++ }}</td>
-
-                        <!-- Division (Kolom Terpisah) -->
-                        <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-700 whitespace-nowrap">
-                            {{ $r['division_name'] ?? 'PRODUCTION A DIV' }}
-                        </td>
-
-                        <!-- Department (Nama Lengkap & Kode) -->
-                        <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">
-                            <span>{{ $r['divisi'] }}</span>
-                        </td>
-
-                        <!-- Atasan & Penilai (Sejajar Satu Baris) -->
-                        <td class="py-2.5 px-3 border border-slate-300 text-slate-600 text-[11px] font-medium whitespace-nowrap">
-                            {{ $r['penilai'] }}
-                        </td>
-
-                        <!-- Total Karyawan -->
-                        <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">
-                            {{ $r['total_karyawan'] }} <span class="text-[10px] text-slate-400 font-normal">org</span>
-                        </td>
-
-                        <!-- Sudah Dinilai -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-emerald-700 whitespace-nowrap">
-                            {{ $r['sudah_dinilai'] }} <span class="text-[10px] text-slate-400 font-normal">org</span>
-                        </td>
-
-                        <!-- Belum Dinilai (Sisa) -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold {{ $r['belum_dinilai'] > 0 ? 'text-amber-700' : 'text-slate-400' }} whitespace-nowrap">
-                            {{ $r['belum_dinilai'] }} <span class="text-[10px] text-slate-400 font-normal">org</span>
-                        </td>
-
-                        <!-- Realisasi Target (Bar + %) -->
-                        <td class="py-2.5 px-3 border border-slate-300 text-right whitespace-nowrap">
-                            <div class="flex items-center justify-end gap-2">
-                                <div class="w-14 bg-slate-100 rounded-none h-2 overflow-hidden border border-slate-200">
-                                    <div class="bg-emerald-600 h-2 rounded-none" style="width: {{ $r['pct_val'] }}%"></div>
-                                </div>
-                                <span class="font-bold text-slate-900 text-xs w-8 text-right">{{ $r['target'] }}</span>
-                            </div>
-                        </td>
-
-                        <!-- Target S -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-slate-800 bg-emerald-50/20 whitespace-nowrap">
-                            <span class="{{ $r['target_s'] > 0 ? 'text-emerald-700 font-black' : 'text-slate-400' }}">{{ $r['target_s'] }}</span>
-                        </td>
-
-                        <!-- Target A -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-slate-800 bg-blue-50/20 whitespace-nowrap">
-                            <span class="{{ $r['target_a'] > 0 ? 'text-blue-700 font-black' : 'text-slate-400' }}">{{ $r['target_a'] }}</span>
-                        </td>
-
-                        <!-- Target B -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-slate-800 bg-amber-50/20 whitespace-nowrap">
-                            <span class="{{ $r['target_b'] > 0 ? 'text-amber-700 font-black' : 'text-slate-400' }}">{{ $r['target_b'] }}</span>
-                        </td>
-
-                        <!-- Target C -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-slate-800 bg-orange-50/20 whitespace-nowrap">
-                            <span class="{{ $r['target_c'] > 0 ? 'text-orange-700 font-black' : 'text-slate-400' }}">{{ $r['target_c'] }}</span>
-                        </td>
-
-                        <!-- Target K -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-slate-800 bg-red-50/20 whitespace-nowrap">
-                            <span class="{{ $r['target_k'] > 0 ? 'text-red-700 font-black' : 'text-slate-400' }}">{{ $r['target_k'] }}</span>
-                        </td>
-
-                        <!-- Status Evaluasi -->
+                        <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 font-mono">{{ $idx + 1 }}</td>
+                        <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap">{{ $dr->divisi }}</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $pop }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-emerald-800 whitespace-nowrap">{{ (int)($dr->actual_s ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-teal-800 whitespace-nowrap">{{ (int)($dr->actual_as ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-blue-800 whitespace-nowrap">{{ (int)($dr->actual_a ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-indigo-800 whitespace-nowrap">{{ (int)($dr->actual_bplus ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-amber-800 whitespace-nowrap">{{ (int)($dr->actual_b ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-orange-800 whitespace-nowrap">{{ (int)($dr->actual_c ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-red-800 whitespace-nowrap">{{ (int)($dr->actual_k ?? 0) }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-emerald-700 whitespace-nowrap">{{ $act }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-bold text-amber-700 whitespace-nowrap">{{ $blm }}</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-right font-black text-slate-900 whitespace-nowrap">{{ $pct }}%</td>
                         <td class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-none text-[10px] font-bold border {{ $r['status']['bg'] }}">
-                                {{ $r['status']['label'] }}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-none text-[10px] font-bold border {{ $stClass }}">
+                                {{ $stLabel }}
                             </span>
-                        </td>
-
-                        <!-- Aksi Cepat -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center whitespace-nowrap">
-                            @if($r['total_karyawan'] > 0)
-                            <a href="{{ route('admin.karyawan', ['departemen' => $r['filter_dept']]) }}" 
-                               class="px-2 py-1 bg-[#92302e] hover:bg-[#7e2524] text-white text-[11px] font-bold transition shadow-2xs inline-flex items-center justify-center cursor-pointer"
-                               title="Lihat Karyawan {{ $r['divisi'] }}">
-                                <span>Lihat</span>
-                            </a>
-                            @else
-                            <span class="text-slate-300">-</span>
-                            @endif
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="15" class="py-6 px-3 border border-slate-300 text-center text-slate-400 font-medium">
-                            Belum ada data divisi / departemen terdaftar pada data karyawan.
+                        <td colspan="14" class="py-6 px-3 border border-slate-300 text-center text-slate-400 font-medium">
+                            Belum ada data divisi terdaftar pada TARGETDIVISION.
                         </td>
                     </tr>
                     @endforelse
                 </tbody>
+                @if(count($dashDivRows) > 0)
                 <tfoot>
                     <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300 text-xs">
-                        <td colspan="4" class="py-2.5 px-3 border border-slate-300 uppercase tracking-wider text-[11px]">
-                            Total Seluruh Divisi
+                        <td colspan="2" class="py-2.5 px-3 border border-slate-300 uppercase tracking-wider text-[11px]">
+                            TOTAL GABUNGAN SELURUH DIVISI
                         </td>
-                        <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-900 font-black">
-                            {{ $adminStats['total_karyawan'] }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-emerald-800 font-black">
-                            {{ $adminStats['total_dinilai'] }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-amber-800 font-black">
-                            {{ $adminStats['total_belum'] }}
-                        </td>
-                        <td class="py-2.5 px-3 border border-slate-300 text-right font-black text-slate-900">
-                            {{ $adminStats['pct_dinilai'] }}% Selesai
-                        </td>
-                        <!-- Footer Target S, A, B, C, K -->
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-emerald-800 font-black bg-emerald-50/30">
-                            {{ $totalTargetCompany['S'] ?? 0 }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-blue-800 font-black bg-blue-50/30">
-                            {{ $totalTargetCompany['A'] ?? 0 }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-amber-800 font-black bg-amber-50/30">
-                            {{ $totalTargetCompany['B'] ?? 0 }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-orange-800 font-black bg-orange-50/30">
-                            {{ $totalTargetCompany['C'] ?? 0 }}
-                        </td>
-                        <td class="py-2.5 px-2.5 border border-slate-300 text-center text-red-800 font-black bg-red-50/30">
-                            {{ $totalTargetCompany['K'] ?? 0 }}
-                        </td>
-                        <td colspan="2" class="py-2.5 px-3 border border-slate-300 text-center text-slate-400">
-                            -
+                        <td class="py-2.5 px-3 border border-slate-300 text-center font-black">{{ $dashDivPop }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-emerald-800">{{ $dashDivS }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-teal-800">{{ $dashDivAS }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-blue-800">{{ $dashDivA }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-indigo-800">{{ $dashDivBP }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-amber-800">{{ $dashDivB }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-orange-800">{{ $dashDivC }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-red-800">{{ $dashDivK }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-emerald-700">{{ $dashDivAct }}</td>
+                        <td class="py-2.5 px-2.5 border border-slate-300 text-center font-black text-amber-700">{{ $dashDivBlm }}</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-right font-black text-slate-900">{{ $dashDivPct }}%</td>
+                        <td class="py-2.5 px-3 border border-slate-300 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-none text-[10px] font-bold border {{ $dashDivOverallClass }}">
+                                {{ $dashDivOverallStatus }}
+                            </span>
                         </td>
                     </tr>
                 </tfoot>
+                @endif
             </table>
         </div>
 
         <div class="p-3 border-t border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500">
-            <span>Total {{ count($ringkasanDivisi) }} Unit &amp; Divisi Terdata Sesuai Hierarki Master Karyawan</span>
+            <span>Total {{ count($dashDivRows) }} Divisi Terdata pada TARGETDIVISION</span>
             <div class="flex items-center gap-3">
                 <a href="{{ route('admin.targetKuota') }}" class="font-bold text-[#92302e] hover:underline">
                     Aturan Kuota &rarr;
@@ -810,7 +502,7 @@
             <!-- Right: Tabel Distribusi Kuota Grade (Col 8) -->
             <div class="lg:col-span-8 overflow-x-auto">
                 <span class="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-2">
-                    Rincian Distribusi Grade Penilaian (S, A, B, C, K):
+                    Rincian Distribusi Grade Penilaian (S, AS, A, B+, B, C, K):
                 </span>
                 <table class="w-full text-left text-xs border-collapse border border-slate-300">
                     <thead>
@@ -823,71 +515,36 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
-                        <!-- S -->
+                        @php
+                            $t7Total = max(1, (int)($totalTargetCompany7['total'] ?? array_sum($totalTargetCompany7 ?? [])));
+                            $gradeRows7 = [
+                                ['key' => 'S', 'label' => 'S (Sangat Baik)', 'pred' => 'Istimewa / Di Atas Ekspektasi', 'color' => '#10b981'],
+                                ['key' => 'AS', 'label' => 'AS (Amat Baik)', 'pred' => 'Sangat Baik / Melampaui Ekspektasi', 'color' => '#14b8a6'],
+                                ['key' => 'A', 'label' => 'A (Baik)', 'pred' => 'Memenuhi Semua Ekspektasi', 'color' => '#2563eb'],
+                                ['key' => 'B+', 'label' => 'B+ (Baik / Cukup+)', 'pred' => 'Di Atas Standar Kinerja', 'color' => '#6366f1'],
+                                ['key' => 'B', 'label' => 'B (Cukup)', 'pred' => 'Standar Kinerja Standar', 'color' => '#eab308'],
+                                ['key' => 'C', 'label' => 'C (Kurang)', 'pred' => 'Perlu Peningkatan Kinerja', 'color' => '#f97316'],
+                                ['key' => 'K', 'label' => 'K (Kurang Sekali)', 'pred' => 'Di Bawah Standar Minimum', 'color' => '#ef4444'],
+                            ];
+                        @endphp
+                        @foreach($gradeRows7 as $gr)
+                        @php
+                            $tVal = (int)($totalTargetCompany7[$gr['key']] ?? 0);
+                            $tPct = round(($tVal / $t7Total) * 100);
+                            $aVal = (int)($totalPenilaianCompany[$gr['key']] ?? 0);
+                            $aPct = $adminStats['total_dinilai'] > 0 ? round(($aVal / $adminStats['total_dinilai']) * 100, 1) : 0;
+                        @endphp
                         <tr class="hover:bg-slate-50 transition-colors">
                             <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-none bg-[#10b981] flex-shrink-0"></span>
-                                <span>S (Sangat Baik)</span>
+                                <span class="w-3 h-3 rounded-none flex-shrink-0" style="background-color: {{ $gr['color'] }}"></span>
+                                <span>{{ $gr['label'] }}</span>
                             </td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">Istimewa / Di Atas Ekspektasi</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Maks 10% ({{ $totalTargetCompany['S'] ?? 0 }} org)</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $totalPenilaianCompany['S'] ?? 0 }} org</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">
-                                {{ $adminStats['total_dinilai'] > 0 ? round((($totalPenilaianCompany['S'] ?? 0) / $adminStats['total_dinilai']) * 100, 1) : 0 }}%
-                            </td>
+                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">{{ $gr['pred'] }}</td>
+                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">{{ $tPct }}% ({{ $tVal }} org)</td>
+                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $aVal }} org</td>
+                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">{{ $aPct }}%</td>
                         </tr>
-                        <!-- A -->
-                        <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-none bg-[#2563eb] flex-shrink-0"></span>
-                                <span>A (Baik)</span>
-                            </td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">Memenuhi Semua Ekspektasi</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Maks 20% ({{ $totalTargetCompany['A'] ?? 0 }} org)</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $totalPenilaianCompany['A'] ?? 0 }} org</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">
-                                {{ $adminStats['total_dinilai'] > 0 ? round((($totalPenilaianCompany['A'] ?? 0) / $adminStats['total_dinilai']) * 100, 1) : 0 }}%
-                            </td>
-                        </tr>
-                        <!-- B -->
-                        <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-none bg-[#eab308] flex-shrink-0"></span>
-                                <span>B (Cukup)</span>
-                            </td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">Standar Kinerja Standar</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Target 50% ({{ $totalTargetCompany['B'] ?? 0 }} org)</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $totalPenilaianCompany['B'] ?? 0 }} org</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">
-                                {{ $adminStats['total_dinilai'] > 0 ? round((($totalPenilaianCompany['B'] ?? 0) / $adminStats['total_dinilai']) * 100, 1) : 0 }}%
-                            </td>
-                        </tr>
-                        <!-- C -->
-                        <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-none bg-[#f97316] flex-shrink-0"></span>
-                                <span>C (Kurang)</span>
-                            </td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">Perlu Peningkatan Kinerja</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Maks 15% ({{ $totalTargetCompany['C'] ?? 0 }} org)</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $totalPenilaianCompany['C'] ?? 0 }} org</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">
-                                {{ $adminStats['total_dinilai'] > 0 ? round((($totalPenilaianCompany['C'] ?? 0) / $adminStats['total_dinilai']) * 100, 1) : 0 }}%
-                            </td>
-                        </tr>
-                        <!-- K -->
-                        <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="py-2.5 px-3 border border-slate-300 font-bold text-slate-900 whitespace-nowrap flex items-center gap-2">
-                                <span class="w-3 h-3 rounded-none bg-[#ef4444] flex-shrink-0"></span>
-                                <span>K (Kurang Sekali)</span>
-                            </td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-slate-600 whitespace-nowrap">Di Bawah Standar Minimum</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center text-slate-500 whitespace-nowrap">Maks 5% ({{ $totalTargetCompany['K'] ?? 0 }} org)</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-center font-bold text-slate-900 whitespace-nowrap">{{ $totalPenilaianCompany['K'] ?? 0 }} org</td>
-                            <td class="py-2.5 px-3 border border-slate-300 text-right font-bold text-slate-800 whitespace-nowrap">
-                                {{ $adminStats['total_dinilai'] > 0 ? round((($totalPenilaianCompany['K'] ?? 0) / $adminStats['total_dinilai']) * 100, 1) : 0 }}%
-                            </td>
-                        </tr>
+                        @endforeach
                     </tbody>
                     <tfoot>
                         <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300 text-xs">
@@ -993,12 +650,14 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // 3. Donut Chart 2: Total Penilaian Grade S, A, B, C, K
+    // 3. Donut Chart 2: Total Penilaian Grade S, AS, A, B+, B, C, K
     const ctxDonut = document.getElementById('adminTotalPenilaianChart');
     if (ctxDonut) {
         const donutData = [
             {{ $totalPenilaianCompany['S'] ?? 0 }},
+            {{ $totalPenilaianCompany['AS'] ?? 0 }},
             {{ $totalPenilaianCompany['A'] ?? 0 }},
+            {{ $totalPenilaianCompany['B+'] ?? 0 }},
             {{ $totalPenilaianCompany['B'] ?? 0 }},
             {{ $totalPenilaianCompany['C'] ?? 0 }},
             {{ $totalPenilaianCompany['K'] ?? 0 }}
@@ -1008,12 +667,12 @@ document.addEventListener('DOMContentLoaded', function () {
         new Chart(ctxDonut, {
             type: 'doughnut',
             data: {
-                labels: ['S (Sangat Baik)', 'A (Baik)', 'B (Cukup)', 'C (Kurang)', 'K (Kurang Sekali)'],
+                labels: ['S (Sangat Baik)', 'AS (Amat Baik)', 'A (Baik)', 'B+ (Baik / Cukup+)', 'B (Cukup)', 'C (Kurang)', 'K (Kurang Sekali)'],
                 datasets: [{
-                    data: hasData ? donutData : [1, 1, 1, 1, 1],
+                    data: hasData ? donutData : [1, 1, 1, 1, 1, 1, 1],
                     backgroundColor: hasData 
-                        ? ['#10b981', '#2563eb', '#eab308', '#f97316', '#ef4444']
-                        : ['#e2e8f0', '#cbd5e1', '#94a3b8', '#64748b', '#475569'],
+                        ? ['#10b981', '#14b8a6', '#2563eb', '#6366f1', '#eab308', '#f97316', '#ef4444']
+                        : ['#e2e8f0', '#cbd5e1', '#94a3b8', '#cbd5e1', '#64748b', '#94a3b8', '#475569'],
                     borderWidth: 0
                 }]
             },
