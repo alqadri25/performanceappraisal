@@ -1714,6 +1714,28 @@ class GoogleSyncService
     }
 
     /**
+     * Single source of truth map of evaluated employees keyed by NRP from Dokumen_Dinilai.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function getDokumenDinilaiEvaluatedMap(): array
+    {
+        $rows = self::buildDokumenDinilaiRows(null);
+        $map = [];
+        foreach ($rows as $row) {
+            $nrp = trim((string)($row['NRP'] ?? ''));
+            if ($nrp === '') {
+                continue;
+            }
+            $totalNilai = (float)($row['Total Nilai'] ?? 0);
+            if ($totalNilai > 0 && !isset($map[$nrp])) {
+                $map[$nrp] = $row;
+            }
+        }
+        return $map;
+    }
+
+    /**
      * Build formatted rows for sheet Dokumen_Dinilai (or role-specific Dokumen_Dinilai_* sheets)
      * matching web /laporan table.
      *

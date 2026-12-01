@@ -9603,6 +9603,9 @@ class PenilaianController extends Controller
             'selesai' => 0,
         ];
 
+        $isAdminOrSuperOrHr = $user->isAdmin() || $user->isSuperadmin() || $user->isHr();
+        $dokumenDinilaiMap = $isAdminOrSuperOrHr ? \App\Services\GoogleSyncService::getDokumenDinilaiEvaluatedMap() : [];
+
         foreach ($filteredKaryawan as $k) {
             $nrp = $k['nrp'];
             $doc = $docsByNrp[(string)$nrp] ?? null;
@@ -9789,7 +9792,9 @@ class PenilaianController extends Controller
                     || in_array((string)$nrp, ['268', '1237']);
 
                 // Seseorang HANYA dianggap "Sudah Dinilai" jika benar-benar telah memiliki nilai/skor riil dari penilai
-                if (!$hasAnyScores) {
+                if ($isAdminOrSuperOrHr) {
+                    $isDinilai = isset($dokumenDinilaiMap[(string)$nrp]);
+                } elseif (!$hasAnyScores) {
                     $isDinilai = false;
                 } elseif ($user->isSecretary() || $isSecretaryEmp) {
                     $isDinilai = !empty($doc) && (
@@ -9797,8 +9802,6 @@ class PenilaianController extends Controller
                         || (!empty($scores) && ($calc['grand_total'] > 0))
                         || (($doc['total_nilai'] ?? 0) > 0)
                     );
-                } elseif ($user->isAdmin() || $user->isSuperadmin() || $user->isHr()) {
-                    $isDinilai = !empty($doc) && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']);
                 } elseif ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
                     $isDinilai = !empty($doc) && ($status === 'selesai');
                 } elseif ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) {
@@ -10086,15 +10089,17 @@ class PenilaianController extends Controller
                 'kode_form' => $kodeForm,
                 'status' => $status,
                 'is_dinilai' => $isDinilai,
-                'has_score' => ($totalNilaiVal !== null && (float)$totalNilaiVal > 0)
-                    || ($grade !== '-' && !empty($grade))
-                    || ($pkFinal !== '-' && !empty($pkFinal))
-                    || ($pkSection !== '-' && !empty($pkSection))
-                    || ($pkMandiri !== '-' && !empty($pkMandiri))
-                    || ($pkForeman !== '-' && !empty($pkForeman))
-                    || ($pkDept !== '-' && !empty($pkDept))
-                    || ($pkDiv !== '-' && !empty($pkDiv))
-                    || ($hasilKerjaVal !== null && (float)$hasilKerjaVal > 0),
+                'has_score' => $isAdminOrSuperOrHr
+                    ? $isDinilai
+                    : (($totalNilaiVal !== null && (float)$totalNilaiVal > 0)
+                        || ($grade !== '-' && !empty($grade))
+                        || ($pkFinal !== '-' && !empty($pkFinal))
+                        || ($pkSection !== '-' && !empty($pkSection))
+                        || ($pkMandiri !== '-' && !empty($pkMandiri))
+                        || ($pkForeman !== '-' && !empty($pkForeman))
+                        || ($pkDept !== '-' && !empty($pkDept))
+                        || ($pkDiv !== '-' && !empty($pkDiv))
+                        || ($hasilKerjaVal !== null && (float)$hasilKerjaVal > 0)),
                 'seksi' => $namaBagian, // backward compatibility
                 'golongan' => $k['sub_gol'] ?? ($k['golongan'] ?? '-'), // backward compatibility
             ];
@@ -10871,8 +10876,63 @@ class PenilaianController extends Controller
         $totalBelumPerusahaan = array_sum(array_column($rekapDivisiDepartemen, 'belum_dinilai'));
         $totalPctPerusahaan = $totalTargetPerusahaan > 0 ? (int)round(($totalDinilaiPerusahaan / $totalTargetPerusahaan) * 100) : 0;
 
+        $targetDivRows = collect();
+        $targetDivStatusMap = [];
+        if ($user->isAdmin() || $user->isSuperadmin() || $user->isHr()) {
+            \App\Services\GoogleSyncService::buildTargetDivisionRows();
+            if (\Illuminate\Support\Facades\Schema::hasTable('targetdivision')) {
+                $targetDivRows = DB::table('targetdivision')
+                    ->where('divisi', '!=', 'TOTAL')
+                    ->orderBy('divisi')
+                    ->get();
+            }
+
+            $docsWithNilai = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+                ? array_flip(DB::table('nilai')->distinct()->pluck('dokumen_id')->toArray())
+                : [];
+            $docsWithTtd = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+                ? array_flip(DB::table('tanda_tangan')->distinct()->pluck('dokumen_id')->toArray())
+                : [];
+
+            $allKaryawanDiv = DB::table('karyawan')->select('nrp', 'division')->get();
+            $divProcessStats = [];
+            foreach ($allKaryawanDiv as $kd) {
+                $div = trim((string)($kd->division ?? ''));
+                if (!$div || $div === '-') {
+                    $div = 'GENERAL AFFAIRS DIV';
+                }
+                if (!isset($divProcessStats[$div])) {
+                    $divProcessStats[$div] = ['total' => 0, 'started' => 0, 'final' => 0];
+                }
+                $divProcessStats[$div]['total']++;
+                $docItem = $docsByNrp[(string)($kd->nrp ?? '')] ?? null;
+                $docItemId = $docItem['id'] ?? null;
+                $docItemStatus = strtolower(trim((string)($docItem['status'] ?? 'belum_ada')));
+                $hasStarted = ($docItemId && (isset($docsWithNilai[$docItemId]) || isset($docsWithTtd[$docItemId])))
+                    || ($docItem && !empty($docItem['total_nilai']) && (float)$docItem['total_nilai'] > 0)
+                    || $docItemStatus === 'selesai';
+                if ($hasStarted) {
+                    $divProcessStats[$div]['started']++;
+                }
+                if ($docItemStatus === 'selesai') {
+                    $divProcessStats[$div]['final']++;
+                }
+            }
+            foreach ($divProcessStats as $dName => $pst) {
+                if ($pst['total'] > 0 && $pst['final'] >= $pst['total']) {
+                    $targetDivStatusMap[$dName] = 'Selesai Di Proses';
+                } elseif ($pst['started'] > 0 || $pst['final'] > 0) {
+                    $targetDivStatusMap[$dName] = 'Sementara Di Proses';
+                } else {
+                    $targetDivStatusMap[$dName] = 'Belum Di Proses';
+                }
+            }
+        }
+
         return [
             'employeeRows' => $employeeRows,
+            'targetDivRows' => $targetDivRows,
+            'targetDivStatusMap' => $targetDivStatusMap,
             'hierarchyCards' => $hierarchyCards,
             'foremanStageCounts' => $foremanStageCounts,
             'foremanDoneCount' => $fmCountDiteruskanSection,

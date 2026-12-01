@@ -2288,26 +2288,20 @@ class DashboardController extends Controller
         $uniqueSectionHeads = array_unique(array_filter(array_map(fn($k) => trim((string)($k['nrp_section_head'] ?? '')), $allKaryawan)));
         $totalSectionHeadCount = count($uniqueSectionHeads);
 
-        $docIdsWithNilai = DB::table('nilai')->whereNotNull('skor')->where('skor', '>', 0)->pluck('dokumen_id')->unique()->toArray();
-        $docIdsWithTtd = DB::table('tanda_tangan')->whereNotNull('ttd_image')->where('ttd_image', '!=', '')->pluck('dokumen_id')->unique()->toArray();
-
-        $isDocEvaluated = function($doc) use ($docIdsWithNilai, $docIdsWithTtd) {
-            if (!$doc) return false;
-            if (($doc['status'] ?? '') === 'selesai') return true;
-            if (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) return true;
-            if (!empty($doc['docking_final']) || !empty($doc['grade_original'])) return true;
-            $docId = $doc['id'] ?? null;
-            if ($docId && (in_array($docId, $docIdsWithNilai) || in_array($docId, $docIdsWithTtd))) return true;
-            return false;
-        };
-
+        $dokumenDinilaiMap = \App\Services\GoogleSyncService::getDokumenDinilaiEvaluatedMap();
+        $seenAdminNrps = [];
         $totalDinilaiCount = 0;
         foreach ($allKaryawan as $k) {
-            $doc = $docsByNrp[(string)$k['nrp']] ?? null;
-            if ($isDocEvaluated($doc)) {
+            $nrpStr = trim((string)($k['nrp'] ?? ''));
+            if ($nrpStr === '' || isset($seenAdminNrps[$nrpStr])) {
+                continue;
+            }
+            $seenAdminNrps[$nrpStr] = true;
+            if (isset($dokumenDinilaiMap[$nrpStr])) {
                 $totalDinilaiCount++;
             }
         }
+        $totalKaryawanPerusahaan = count($seenAdminNrps);
         $totalBelumCount = max(0, $totalKaryawanPerusahaan - $totalDinilaiCount);
         $pctDinilai = $totalKaryawanPerusahaan > 0 ? round(($totalDinilaiCount / $totalKaryawanPerusahaan) * 100) : 0;
         $pctBelum = $totalKaryawanPerusahaan > 0 ? (100 - $pctDinilai) : 0;
@@ -2796,7 +2790,7 @@ class DashboardController extends Controller
             'total' => $sumTargetCompanyS + $sumTargetCompanyA + $sumTargetCompanyB + $sumTargetCompanyC + $sumTargetCompanyK,
         ];
 
-        // Total Penilaian Company (S, A, B, C, K distribution)
+        // Total Penilaian Company (S, A, B, C, K distribution - synced from Dokumen_Dinilai)
         $totalPenilaianCompany = [
             'S' => 0,
             'A' => 0,
@@ -2804,11 +2798,19 @@ class DashboardController extends Controller
             'C' => 0,
             'K' => 0,
         ];
+        $seenCompanyNrps = [];
         foreach ($allKaryawan as $k) {
-            $doc = $docsByNrp[(string)$k['nrp']] ?? null;
-            if ($isDocEvaluated($doc)) {
+            $nrpStr = trim((string)($k['nrp'] ?? ''));
+            if ($nrpStr === '' || isset($seenCompanyNrps[$nrpStr])) {
+                continue;
+            }
+            $seenCompanyNrps[$nrpStr] = true;
+            if (isset($dokumenDinilaiMap[$nrpStr])) {
+                $doc = $docsByNrp[$nrpStr] ?? null;
                 $score = $doc['total_nilai'] ?? 0;
                 $g = $doc['docking_final'] ?? (($score > 0) ? $this->calcService->scoreToGrade($score) : ($doc['grade_original'] ?? 'B'));
+                if ($g === 'AS') $g = 'A';
+                if ($g === 'B+') $g = 'B';
                 if (isset($totalPenilaianCompany[$g])) {
                     $totalPenilaianCompany[$g]++;
                 } else {
