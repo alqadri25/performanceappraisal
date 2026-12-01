@@ -2017,7 +2017,16 @@ class GoogleSyncService
             if ($isSecretaryEmp || $isDivHeadSelf) {
                 $pkDept = '-';
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $pkDept = $doc->docking_dept ?? $doc->docking_final ?? ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : $pkForeman));
+                $deptScoreCalc = ($kodeForm === '07-006-SH')
+                    ? $calcSect
+                    : ($isDeptHeadSelf ? $calcForeman : $calcDept);
+                if (!empty($doc->docking_dept)) {
+                    $pkDept = $doc->docking_dept;
+                } elseif ($deptScoreCalc && ($deptScoreCalc['grand_total'] ?? 0) > 0) {
+                    $pkDept = $calcService->scoreToGrade($deptScoreCalc['grand_total']);
+                } elseif ($status === 'selesai') {
+                    $pkDept = $doc->docking_final ?? ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : $pkForeman));
+                }
             }
 
             $pkDiv = ($status === 'selesai')

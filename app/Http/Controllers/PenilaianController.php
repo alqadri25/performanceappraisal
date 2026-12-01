@@ -10023,14 +10023,21 @@ class PenilaianController extends Controller
             if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkDept = '-';
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $dhScores = ($docId && isset($nilaiByDoc[$docId]['dept_head'])) ? $nilaiByDoc[$docId]['dept_head'] : [];
+                $dhSlotLevel = $isSectionHeadSelfForm ? 'section_head' : ($isDeptHeadSelfForm ? 'foreman' : 'dept_head');
+                $dhScores = ($docId && isset($nilaiByDoc[$docId][$dhSlotLevel])) ? $nilaiByDoc[$docId][$dhSlotLevel] : [];
                 if (!empty($dhScores)) {
                     $calcDH = $this->calcService->calculate($kodeForm, $dhScores);
                     $calcDeptGrade = ($calcDH['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcDH['grand_total']) : null;
                 } else {
                     $calcDeptGrade = null;
                 }
-                $pkDept = $doc['docking_dept'] ?? $doc['docking_final'] ?? $calcDeptGrade ?? $doc['grade_original'] ?? ($pkSection !== '-' ? $pkSection : '-');
+                if (!empty($doc['docking_dept'])) {
+                    $pkDept = $doc['docking_dept'];
+                } elseif ($calcDeptGrade !== null) {
+                    $pkDept = $calcDeptGrade;
+                } elseif ($status === 'selesai') {
+                    $pkDept = $doc['docking_final'] ?? (!empty($doc['grade_original']) ? $doc['grade_original'] : ($pkSection !== '-' ? $pkSection : '-'));
+                }
             }
 
             // 4. NILAI PK DIV (Division Head)
