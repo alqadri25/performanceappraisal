@@ -2841,6 +2841,47 @@ class AdminController extends Controller
             ? null
             : DB::table('targetdivision')->where('divisi', 'TOTAL')->first();
 
+        // Compute dynamic division Status ('Belum Di Proses' / 'Sementara Di Proses' / 'Selesai Di Proses')
+        $docsWithNilai = \Illuminate\Support\Facades\Schema::hasTable('nilai')
+            ? array_flip(DB::table('nilai')->distinct()->pluck('dokumen_id')->toArray())
+            : [];
+        $docsWithTtd = \Illuminate\Support\Facades\Schema::hasTable('tanda_tangan')
+            ? array_flip(DB::table('tanda_tangan')->distinct()->pluck('dokumen_id')->toArray())
+            : [];
+        $divProcessStats = [];
+        foreach ($all07006 as $k) {
+            $div = trim((string)($k['division'] ?? ''));
+            if (!$div || $div === '-') {
+                $div = 'GENERAL AFFAIRS DIV';
+            }
+            if (!isset($divProcessStats[$div])) {
+                $divProcessStats[$div] = ['total' => 0, 'started' => 0, 'final' => 0];
+            }
+            $divProcessStats[$div]['total']++;
+            $doc = $docsByNrp[(string)($k['nrp'] ?? '')] ?? null;
+            $docId = $doc['id'] ?? null;
+            $docStatus = strtolower(trim((string)($doc['status'] ?? 'belum_ada')));
+            $hasStarted = ($docId && (isset($docsWithNilai[$docId]) || isset($docsWithTtd[$docId])))
+                || ($doc && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0)
+                || $docStatus === 'selesai';
+            if ($hasStarted) {
+                $divProcessStats[$div]['started']++;
+            }
+            if ($docStatus === 'selesai') {
+                $divProcessStats[$div]['final']++;
+            }
+        }
+        $divStatusMap = [];
+        foreach ($divProcessStats as $dName => $pst) {
+            if ($pst['total'] > 0 && $pst['final'] >= $pst['total']) {
+                $divStatusMap[$dName] = 'Selesai Di Proses';
+            } elseif ($pst['started'] > 0 || $pst['final'] > 0) {
+                $divStatusMap[$dName] = 'Sementara Di Proses';
+            } else {
+                $divStatusMap[$dName] = 'Belum Di Proses';
+            }
+        }
+
         $totalActual = $totalRow ? (int)$totalRow->total_actual : 0;
         $totalBelum = max(0, $totalKaryawan07006 - $totalActual);
         $totalDivisi = $dbDivRows->count();
@@ -2857,6 +2898,7 @@ class AdminController extends Controller
             'totalActual',
             'totalBelum',
             'totalDivisi',
+            'divStatusMap',
             'terakhirUpdate'
         ));
     }

@@ -389,9 +389,6 @@
             <div>
                 <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
                     <span>Rekap Realisasi Nilai Form 07-006 per Divisi</span>
-                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-none bg-blue-100 text-blue-800 font-bold border border-blue-200 uppercase tracking-wider">
-                        {{ $totalDivisi }} Divisi
-                    </span>
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">
                     Rincian nilai aktual (S, AS, A, B+, B, C, K) dari tiap divisi yang tampil di dashboard Division Head.
@@ -416,7 +413,8 @@
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-rose-800 bg-rose-50/50">Grade K</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 font-bold bg-slate-200/50">Sudah Dinilai</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300">Belum Dinilai</th>
-                            <th class="py-3 px-3 text-center">Progres</th>
+                            <th class="py-3 px-3 text-center border-r border-slate-300">Progres</th>
+                            <th class="py-3 px-3 text-center">Status</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 bg-white">
@@ -426,6 +424,12 @@
                                 $dAct = (int)$row->total_actual;
                                 $dBelum = max(0, $dTot - $dAct);
                                 $dPct = $dTot > 0 ? (int)round(($dAct / $dTot) * 100) : 0;
+                                $dStatus = $divStatusMap[$row->divisi] ?? ($dTot > 0 && $dAct >= $dTot ? 'Selesai Di Proses' : ($dAct > 0 ? 'Sementara Di Proses' : 'Belum Di Proses'));
+                                $dStatusClass = match ($dStatus) {
+                                    'Selesai Di Proses' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                                    'Sementara Di Proses' => 'bg-amber-100 text-amber-800 border-amber-300',
+                                    default => 'bg-slate-100 text-slate-700 border-slate-300',
+                                };
                             @endphp
                             <tr class="hover:bg-slate-50 transition-colors">
                                 <td class="py-3 px-3 text-center border-r border-slate-200 font-mono text-slate-500 text-[11px]">
@@ -464,7 +468,7 @@
                                 <td class="py-3 px-3 text-center border-r border-slate-200 font-mono text-slate-600">
                                     {{ $dBelum }}
                                 </td>
-                                <td class="py-3 px-3 text-center">
+                                <td class="py-3 px-3 text-center border-r border-slate-200">
                                     <div class="flex items-center justify-center gap-1.5">
                                         <div class="w-16 bg-slate-200 h-2 rounded-none overflow-hidden">
                                             <div class="bg-[#92302e] h-full" style="width: {{ $dPct }}%"></div>
@@ -472,10 +476,15 @@
                                         <span class="font-mono text-[11px] font-bold text-slate-700">{{ $dPct }}%</span>
                                     </div>
                                 </td>
+                                <td class="py-3 px-3 text-center">
+                                    <span class="inline-block px-2.5 py-1 text-[10.5px] font-bold border rounded-none uppercase tracking-wide {{ $dStatusClass }}">
+                                        {{ $dStatus }}
+                                    </span>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="13" class="py-8 text-center text-slate-500 font-medium text-xs">
+                                <td colspan="14" class="py-8 text-center text-slate-500 font-medium text-xs">
                                     Tidak ada data divisi yang ditemukan untuk Form 07-006.
                                 </td>
                             </tr>
@@ -529,8 +538,24 @@
                             <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-slate-600">
                                 {{ $sumBelum }}
                             </td>
-                            <td class="py-3.5 px-3 text-center font-mono text-sm text-slate-900">
+                            <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-slate-900">
                                 {{ $grandPct }}%
+                            </td>
+                            <td class="py-3.5 px-3 text-center">
+                                @php
+                                    $hasAnyStarted = in_array('Sementara Di Proses', $divStatusMap ?? [], true) || in_array('Selesai Di Proses', $divStatusMap ?? [], true);
+                                    $grandStatus = ($sumPop > 0 && $sumAct >= $sumPop)
+                                        ? 'Selesai Di Proses'
+                                        : ($hasAnyStarted || $sumAct > 0 ? 'Sementara Di Proses' : 'Belum Di Proses');
+                                    $grandStatusClass = match ($grandStatus) {
+                                        'Selesai Di Proses' => 'bg-emerald-100 text-emerald-800 border-emerald-300',
+                                        'Sementara Di Proses' => 'bg-amber-100 text-amber-800 border-amber-300',
+                                        default => 'bg-slate-100 text-slate-700 border-slate-300',
+                                    };
+                                @endphp
+                                <span class="inline-block px-2.5 py-1 text-[10.5px] font-bold border rounded-none uppercase tracking-wide {{ $grandStatusClass }}">
+                                    {{ $grandStatus }}
+                                </span>
                             </td>
                         </tr>
                     </tfoot>
