@@ -4590,9 +4590,9 @@ class PenilaianController extends Controller
             'created_at' => now()->toDateTimeString(),
         ]);
 
-        // Non-blocking background sync to Google Spreadsheet (< 5ms)
+        // Non-blocking per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['indikator', 'audit_log']);
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, false);
         } catch (\Throwable $e) {}
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -4722,41 +4722,43 @@ class PenilaianController extends Controller
             }
         }
 
-        $scores = $request->input('scores', []);
-        if (!empty($scores) && is_array($scores)) {
-            $this->persistScores($id, $level, $scores);
-        }
-
-        // Save docking_final if submitted by Division Head / Admin
-        if ($request->has('docking_final') && ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head']) || $user->isAdmin())) {
-            $dockingGrade = strtoupper(trim($request->input('docking_final')));
-            if (in_array($dockingGrade, ['S', 'A', 'B', 'C', 'K'])) {
-                DB::table('dokumen')->where('id', $id)->update([
-                    'docking_final' => $dockingGrade,
-                    'updated_at' => now()->toDateTimeString()
-                ]);
-                $this->repository->clearCache('dokumen');
+        DB::transaction(function () use ($request, $id, $level, $user, $dokumen) {
+            $scores = $request->input('scores', []);
+            if (!empty($scores) && is_array($scores)) {
+                $this->persistScores($id, $level, $scores);
             }
-        }
 
-        // Save indicator
-        if ($request->has('pilihan_potensi') || $request->has('kelebihan') || $request->has('kekurangan') || $request->has('catatan_potensi') || $request->has('catatan_2') || $request->has('alasan_3') || $request->has('alasan_4')) {
-            $this->persistIndikator($id, $this->extractIndikatorPayload($request), $user);
-        }
+            // Save docking_final if submitted by Division Head / Admin
+            if ($request->has('docking_final') && ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head']) || $user->isAdmin())) {
+                $dockingGrade = strtoupper(trim($request->input('docking_final')));
+                if (in_array($dockingGrade, ['S', 'AS', 'A', 'B+', 'B', 'C', 'K'])) {
+                    DB::table('dokumen')->where('id', $id)->update([
+                        'docking_final' => $dockingGrade,
+                        'updated_at' => now()->toDateTimeString()
+                    ]);
+                    $this->repository->clearCache('dokumen');
+                }
+            }
 
-        // Log audit
-        $this->repository->insert('audit_log', [
-            'waktu' => now()->toDateTimeString(),
-            'user_id' => $user->id,
-            'aksi' => 'simpan_draft',
-            'dokumen_id' => $id,
-            'detail' => "User {$user->nama} menyimpan draft penilaian {$level} untuk dokumen NRP: {$dokumen['nrp']}",
-            'created_at' => now()->toDateTimeString(),
-        ]);
+            // Save indicator
+            if ($request->has('pilihan_potensi') || $request->has('kelebihan') || $request->has('kekurangan') || $request->has('catatan_potensi') || $request->has('catatan_2') || $request->has('alasan_3') || $request->has('alasan_4')) {
+                $this->persistIndikator($id, $this->extractIndikatorPayload($request), $user);
+            }
 
-        // Non-blocking background sync to Google Spreadsheet (< 5ms)
+            // Log audit
+            $this->repository->insert('audit_log', [
+                'waktu' => now()->toDateTimeString(),
+                'user_id' => $user->id,
+                'aksi' => 'simpan_draft',
+                'dokumen_id' => $id,
+                'detail' => "User {$user->nama} menyimpan draft penilaian {$level} untuk dokumen NRP: {$dokumen['nrp']}",
+                'created_at' => now()->toDateTimeString(),
+            ]);
+        });
+
+        // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'nilai', 'indikator', 'audit_log']);
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
         } catch (\Throwable $e) {}
 
         if ($request->expectsJson() || $request->ajax()) {
@@ -5164,9 +5166,9 @@ class PenilaianController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
-        // Non-blocking background async sync to Google Spreadsheet (< 5ms response)
+        // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'nilai', 'tanda_tangan', 'indikator', 'audit_log']);
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Background async sync on sign failed: " . $e->getMessage());
         }
@@ -5348,9 +5350,9 @@ class PenilaianController extends Controller
             'created_at' => now()->toDateTimeString(),
         ]);
 
-        // Non-blocking background sync to Google Spreadsheet (< 5ms)
+        // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'tanda_tangan', 'nilai', 'audit_log']);
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
         } catch (\Throwable $e) {}
 
         return redirect(self::getFormUrlForUser($user, $id))
@@ -5547,9 +5549,9 @@ class PenilaianController extends Controller
             'created_at' => now()->toDateTimeString(),
         ]);
 
-        // Non-blocking background sync to Google Spreadsheet (< 5ms)
+        // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'tanda_tangan', 'nilai', 'audit_log']);
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
         } catch (\Throwable $e) {}
 
         return redirect(self::getFormUrlForUser($user, $id))
@@ -6804,9 +6806,11 @@ class PenilaianController extends Controller
             }
         });
 
-        // Non-blocking async background sync to Google Spreadsheet (< 5ms response)
+        // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'nilai', 'indikator', 'audit_log']);
+            foreach ($docIds as $submittedDocId) {
+                GoogleSyncService::syncDocumentBundleAsync((int)$submittedDocId, true);
+            }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Background async sync on sectionSubmitDept failed: " . $e->getMessage());
         }

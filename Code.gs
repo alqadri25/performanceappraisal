@@ -1585,6 +1585,177 @@ function doPost(e) {
       });
     }
 
+    // F. SINKRONISASI PER DOKUMEN (AMAN TERHADAP KONKURENSI & TIDAK MENIMPA DOKUMEN LAIN)
+    if (action === 'upsert_document_bundle') {
+      var lock = LockService.getScriptLock();
+      try { lock.waitLock(10000); } catch (eLock) {}
+
+      try {
+        var docIdStr = String(postData.dokumen_id || '').trim();
+        if (!docIdStr) {
+          return jsonResponse({ status: 'error', error: 'dokumen_id is required' });
+        }
+
+        var mapObjToRow = function(headers, obj) {
+          var row = [];
+          for (var h = 0; h < headers.length; h++) {
+            var hKey = headers[h];
+            var val = (obj[hKey] !== undefined && obj[hKey] !== null) ? obj[hKey] : '';
+            var hNorm = String(hKey).toLowerCase().replace(/[^a-z]/g, '');
+            if (hNorm === 'tglmasuk' || hNorm === 'startwork') {
+              val = formatMusashiDateGAS(val);
+            }
+            row.push(val);
+          }
+          return row;
+        };
+
+        var upsertSingleRow = function(sName, keyColName, keyVal, obj) {
+          if (!obj) return 'skipped';
+          var sh = ss.getSheetByName(sName);
+          if (!sh) sh = ss.insertSheet(sName);
+          var headers = [];
+          if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
+            headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(h) { return String(h).trim(); });
+          }
+          if (headers.length === 0) {
+            headers = CONFIG_TABLES[sName] || Object.keys(obj);
+            sh.appendRow(headers);
+          }
+          var kIdx = -1;
+          for (var i = 0; i < headers.length; i++) {
+            if (headers[i].toLowerCase() === keyColName.toLowerCase()) { kIdx = i; break; }
+          }
+          if (kIdx === -1) return 'missing_key';
+          var targetRow = sh.getLastRow() + 1;
+          var isUpdate = false;
+          if (sh.getLastRow() > 1) {
+            var colVals = sh.getRange(2, kIdx + 1, sh.getLastRow() - 1, 1).getValues();
+            for (var r = 0; r < colVals.length; r++) {
+              if (String(colVals[r][0]).trim().toLowerCase() === String(keyVal).trim().toLowerCase()) {
+                targetRow = r + 2;
+                isUpdate = true;
+                break;
+              }
+            }
+          }
+          var rowValues = mapObjToRow(headers, obj);
+          var cfgTable = COLUMN_FORMATS[sName];
+          if (cfgTable && cfgTable.textFormatCols) {
+            for (var tf = 0; tf < cfgTable.textFormatCols.length; tf++) {
+              var tfCol = cfgTable.textFormatCols[tf];
+              if (tfCol <= rowValues.length) sh.getRange(targetRow, tfCol).setNumberFormat('@');
+            }
+          }
+          sh.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
+          return isUpdate ? 'updated' : 'inserted';
+        };
+
+        var replaceRowsByDocId = function(sName, docIdVal, newRows) {
+          if (!Array.isArray(newRows)) return 'skipped';
+          var sh = ss.getSheetByName(sName);
+          if (!sh) sh = ss.insertSheet(sName);
+          var headers = [];
+          if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
+            headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(h) { return String(h).trim(); });
+          }
+          if (headers.length === 0) {
+            headers = CONFIG_TABLES[sName] || (newRows.length > 0 ? Object.keys(newRows[0]) : []);
+            if (headers.length > 0) sh.appendRow(headers);
+          }
+          var docColIdx = -1;
+          for (var i = 0; i < headers.length; i++) {
+            if (headers[i].toLowerCase() === 'dokumen_id') { docColIdx = i; break; }
+          }
+          var keptRows = [];
+          if (sh.getLastRow() > 1 && docColIdx !== -1) {
+            var existing = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues();
+            for (var r = 0; r < existing.length; r++) {
+              if (String(existing[r][docColIdx]).trim() !== docIdVal) {
+                keptRows.push(existing[r]);
+              }
+            }
+          }
+          for (var n = 0; n < newRows.length; n++) {
+            keptRows.push(mapObjToRow(headers, newRows[n]));
+          }
+          if (sh.getLastRow() > 1) {
+            sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).clearContent();
+          }
+          if (keptRows.length > 0) {
+            sh.getRange(2, 1, keptRows.length, headers.length).setValues(keptRows);
+          }
+          return 'replaced_doc_' + docIdVal + ' (' + newRows.length + ' rows)';
+        };
+
+        var appendMissingAuditRows = function(sName, newRows) {
+          if (!Array.isArray(newRows) || newRows.length === 0) return 'skipped';
+          var sh = ss.getSheetByName(sName);
+          if (!sh) sh = ss.insertSheet(sName);
+          var headers = [];
+          if (sh.getLastRow() >= 1 && sh.getLastColumn() >= 1) {
+            headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function(h) { return String(h).trim(); });
+          }
+          if (headers.length === 0) {
+            headers = CONFIG_TABLES[sName] || Object.keys(newRows[0]);
+            sh.appendRow(headers);
+          }
+          var existingIds = {};
+          var idIdx = -1;
+          for (var i = 0; i < headers.length; i++) {
+            if (headers[i].toLowerCase() === 'id') { idIdx = i; break; }
+          }
+          if (sh.getLastRow() > 1 && idIdx !== -1) {
+            var idVals = sh.getRange(2, idIdx + 1, sh.getLastRow() - 1, 1).getValues();
+            for (var r = 0; r < idVals.length; r++) {
+              var idStr = String(idVals[r][0]).trim();
+              if (idStr) existingIds[idStr] = true;
+            }
+          }
+          var toAppend = [];
+          for (var n = 0; n < newRows.length; n++) {
+            var newId = String(newRows[n]['id'] || '').trim();
+            if (!newId || !existingIds[newId]) {
+              toAppend.push(mapObjToRow(headers, newRows[n]));
+            }
+          }
+          if (toAppend.length > 0) {
+            sh.getRange(sh.getLastRow() + 1, 1, toAppend.length, headers.length).setValues(toAppend);
+          }
+          return 'appended_' + toAppend.length;
+        };
+
+        var bundleStats = {};
+        if (postData.dokumen) {
+          bundleStats.dokumen = upsertSingleRow('dokumen', 'id', docIdStr, postData.dokumen);
+        }
+        if (Array.isArray(postData.nilai)) {
+          bundleStats.nilai = replaceRowsByDocId('nilai', docIdStr, postData.nilai);
+        }
+        if (postData.indikator) {
+          bundleStats.indikator = upsertSingleRow('indikator', 'dokumen_id', docIdStr, postData.indikator);
+        }
+        if (Array.isArray(postData.tanda_tangan)) {
+          bundleStats.tanda_tangan = replaceRowsByDocId('tanda_tangan', docIdStr, postData.tanda_tangan);
+        }
+        if (Array.isArray(postData.audit_log)) {
+          bundleStats.audit_log = appendMissingAuditRows('audit_log', postData.audit_log);
+        }
+        if (postData.dokumen_dinilai_row && postData.dokumen_dinilai_row['NRP']) {
+          bundleStats.dokumen_dinilai = upsertSingleRow('Dokumen_Dinilai', 'NRP', String(postData.dokumen_dinilai_row['NRP']), postData.dokumen_dinilai_row);
+        }
+
+        return jsonResponse({
+          status: 'success',
+          action: 'upsert_document_bundle',
+          dokumen_id: docIdStr,
+          stats: bundleStats
+        });
+      } finally {
+        try { lock.releaseLock(); } catch (eRel) {}
+      }
+    }
+
     return jsonResponse({ status: 'unknown_action', action: action });
   } catch (err) {
     return jsonResponse({ status: 'error', error: err.toString() }, 500);

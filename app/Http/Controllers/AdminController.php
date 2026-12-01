@@ -4422,19 +4422,12 @@ class AdminController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
-        // Sinkronisasi ringan hanya tabel operasional revisi (non-blocking via defer setelah respons terkirim)
+        // Sinkronisasi per-dokumen ke Google Spreadsheet (non-blocking via defer, tidak menimpa dokumen lain)
         GoogleSyncService::markLocalWritePending(30);
-        $runRevSync = function () {
-            try {
-                GoogleSyncService::syncTablesAsync(['dokumen', 'tanda_tangan', 'nilai', 'audit_log'], false);
-            } catch (\Throwable $e) {
-                \Illuminate\Support\Facades\Log::warning("Revisi sync notice: " . $e->getMessage());
-            }
-        };
-        if (function_exists('defer')) {
-            defer($runRevSync);
-        } else {
-            $runRevSync();
+        try {
+            GoogleSyncService::syncDocumentBundleAsync((int)$id, true);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning("Revisi sync notice: " . $e->getMessage());
         }
 
         return back()->with('success', "Form penilaian {$karyawan->nama_lengkap} ({$karyawan->nrp}) berhasil dikembalikan untuk dinilai ulang oleh {$targetLabelStr}. Status saat ini: " . ucwords(str_replace('_', ' ', $newStatus)) . ".");

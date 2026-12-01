@@ -1413,6 +1413,101 @@ class GoogleSyncService
     }
 
     /**
+     * Scoped single-document sync to Google Spreadsheet (never overwrites other employees' rows).
+     */
+    public static function syncDocumentBundle(int $dokumenId, bool $includeDokumenDinilaiRow = true): array
+    {
+        $config = self::getConfig();
+        $appscriptUrl = $config['appscript_url'] ?? '';
+        if (empty($appscriptUrl) || !filter_var($appscriptUrl, FILTER_VALIDATE_URL)) {
+            return ['success' => false, 'message' => 'Apps Script Web App URL tidak terkonfigurasi.'];
+        }
+
+        $doc = DB::table('dokumen')->where('id', $dokumenId)->first();
+        if (!$doc) {
+            return ['success' => false, 'message' => "Dokumen {$dokumenId} tidak ditemukan."];
+        }
+
+        $nilaiRows = Schema::hasTable('nilai')
+            ? DB::table('nilai')->where('dokumen_id', $dokumenId)->get()->map(fn($r) => (array)$r)->toArray()
+            : [];
+        $indikatorRow = Schema::hasTable('indikator')
+            ? DB::table('indikator')->where('dokumen_id', $dokumenId)->first()
+            : null;
+        $ttdRows = Schema::hasTable('tanda_tangan')
+            ? DB::table('tanda_tangan')->where('dokumen_id', $dokumenId)->get()->map(fn($r) => (array)$r)->toArray()
+            : [];
+        $auditRows = Schema::hasTable('audit_log')
+            ? DB::table('audit_log')->where('dokumen_id', $dokumenId)->orderByDesc('id')->limit(5)->get()->reverse()->values()->map(fn($r) => (array)$r)->toArray()
+            : [];
+
+        $dokDinilaiRow = null;
+        if ($includeDokumenDinilaiRow && !empty($doc->nrp)) {
+            $ddRows = self::buildDokumenDinilaiRows(null);
+            foreach ($ddRows as $dd) {
+                if (trim((string)($dd['NRP'] ?? '')) === trim((string)$doc->nrp)) {
+                    $dokDinilaiRow = $dd;
+                    break;
+                }
+            }
+        }
+
+        $payload = [
+            'action' => 'upsert_document_bundle',
+            'dokumen_id' => $dokumenId,
+            'dokumen' => (array)$doc,
+            'nilai' => $nilaiRows,
+            'indikator' => $indikatorRow ? (array)$indikatorRow : null,
+            'tanda_tangan' => $ttdRows,
+            'audit_log' => $auditRows,
+            'dokumen_dinilai_row' => $dokDinilaiRow,
+        ];
+
+        try {
+            $response = Http::timeout(10)->withoutVerifying()->post($appscriptUrl, $payload);
+            if ($response->successful()) {
+                $body = $response->json();
+                if (isset($body['status']) && $body['status'] === 'success') {
+                    DB::table('pengaturan')->updateOrInsert(
+                        ['key' => 'terakhir_push_google'],
+                        ['value' => date('d F Y, H:i') . ' WIB']
+                    );
+                    return ['success' => true, 'data' => $body];
+                }
+                if (isset($body['status']) && $body['status'] === 'unknown_action') {
+                    Log::warning("Apps Script does not support upsert_document_bundle yet for doc {$dokumenId}.");
+                    return ['success' => false, 'message' => 'unknown_action'];
+                }
+            }
+            return ['success' => false, 'status' => $response->status()];
+        } catch (\Throwable $e) {
+            Log::warning("syncDocumentBundle failed for doc {$dokumenId}: " . $e->getMessage());
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Non-blocking single-document sync dispatcher.
+     */
+    public static function syncDocumentBundleAsync(int $dokumenId, bool $includeDokumenDinilaiRow = true): void
+    {
+        self::markLocalWritePending(30);
+        $run = function () use ($dokumenId, $includeDokumenDinilaiRow) {
+            try {
+                self::syncDocumentBundle($dokumenId, $includeDokumenDinilaiRow);
+            } catch (\Throwable $e) {
+                Log::warning("syncDocumentBundleAsync notice for doc {$dokumenId}: " . $e->getMessage());
+            }
+        };
+
+        if (function_exists('defer')) {
+            defer($run);
+        } else {
+            $run();
+        }
+    }
+
+    /**
      * Non-blocking Async Dispatch for Tables Sync to Google Spreadsheet.
      * Fires artisan google:sync-row sync_all in background immediately (< 5ms response time).
      */
@@ -2968,15 +3063,15 @@ class GoogleSyncService
                 Cache::forget("sheet_all_karyawan");
                 Cache::forget("sheet_all_audit_log");
 
-                Cache::put($cacheKey, true, 30); // Active cache for 30 seconds
+                Cache::put($cacheKey, true, 10); // Active cache for 10 seconds
                 return ['status' => 'success', 'timestamp' => now()->toIso8601String()];
             }
         } catch (\Throwable $e) {
-            Cache::put($cacheKey, true, 60);
+            Cache::forget($cacheKey);
             Log::info('syncOperationalTablesFromGoogle non-blocking notice: ' . $e->getMessage());
         }
 
-        Cache::put($cacheKey, true, 60);
+        Cache::forget($cacheKey);
         return ['status' => 'offline_or_failed'];
     }
 
