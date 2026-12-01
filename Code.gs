@@ -1062,6 +1062,18 @@ function doGet(e) {
       return jsonResponse({ status: 'success', message: 'Sheets initialized' });
     }
 
+    if (action === 'pull_operational') {
+      var reqTables = p.tables ? String(p.tables).split(',') : ['karyawan', 'users', 'dokumen', 'nilai', 'indikator', 'tanda_tangan', 'audit_log'];
+      var opResult = {};
+      for (var tIdx = 0; tIdx < reqTables.length; tIdx++) {
+        var opName = String(reqTables[tIdx] || '').trim();
+        if (!opName) continue;
+        var opSh = ss.getSheetByName(opName);
+        opResult[opName] = (opSh && opSh.getLastRow() > 1) ? sheetToObjects(opSh) : [];
+      }
+      return jsonResponse({ status: 'success', data: opResult, timestamp: new Date().toISOString() });
+    }
+
     if (action === 'pull_all' || action === 'export_database') {
       var result = {};
       var sheetNames = Object.keys(CONFIG_TABLES);

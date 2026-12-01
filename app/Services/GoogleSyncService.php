@@ -2728,9 +2728,27 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout($force ? 25 : 10)->withoutVerifying()->get($appscriptUrl, [
-                'action' => 'pull_all',
-            ]);
+            $reqTimeout = 25;
+            $response = null;
+            if (!Cache::has('gas_no_pull_operational')) {
+                $probeResp = Http::timeout(12)->withoutVerifying()->get($appscriptUrl, [
+                    'action' => 'pull_operational',
+                    'tables' => 'karyawan,users,dokumen,nilai,indikator,tanda_tangan,audit_log',
+                ]);
+                if ($probeResp->successful()) {
+                    $probe = $probeResp->json();
+                    if (isset($probe['data']) && is_array($probe['data'])) {
+                        $response = $probeResp;
+                    } else {
+                        Cache::put('gas_no_pull_operational', true, 600);
+                    }
+                }
+            }
+            if (!$response) {
+                $response = Http::timeout($reqTimeout)->withoutVerifying()->get($appscriptUrl, [
+                    'action' => 'pull_all',
+                ]);
+            }
 
             if ($response->successful()) {
                 $json = $response->json();
@@ -3099,7 +3117,7 @@ class GoogleSyncService
             }
         } catch (\Throwable $e) {
             if (!$force) {
-                Cache::put($cacheKey, true, 15);
+                Cache::put($cacheKey, true, 10);
             } else {
                 Cache::forget($cacheKey);
             }
@@ -3107,7 +3125,7 @@ class GoogleSyncService
         }
 
         if (!$force) {
-            Cache::put($cacheKey, true, 15);
+            Cache::put($cacheKey, true, 10);
         } else {
             Cache::forget($cacheKey);
         }
