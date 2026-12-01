@@ -715,15 +715,136 @@ class SuperAdminController extends Controller
         $barcodeData = User::generateBarcodeDataUri($targetUser->nrp ?: (string)$targetUser->id, $newNama, $targetUser->role);
         $targetUser->barcodettd = $barcodeData;
         $targetUser->ttdbarcode = $barcodeData;
-        $targetUser->save();
 
-        $this->syncUserToMasterAndSpreadsheet($targetUser, $oldNrp, true);
+        DB::transaction(function () use ($targetUser, $oldNrp) {
+            $targetUser->save();
+            $this->syncUserLocalMaster($targetUser, $oldNrp, true);
+        });
+
+        $this->syncUserSpreadsheetLightweight($targetUser);
 
         $syncScope = ($targetUser->isAdmin() || $targetUser->isSuperadmin())
             ? 'Manajemen Akun (Users) & Spreadsheet (khusus Users, tidak masuk Data Karyawan)'
             : 'Master Karyawan & Spreadsheet';
 
         return redirect()->back()->with('success', "Data user '{$targetUser->nama}' berhasil diperbarui dan disinkronkan ke {$syncScope}.");
+    }
+
+    /**
+     * Update local Master Karyawan, Dokumen, Tanda Tangan, and caches atomically inside DB transaction.
+     */
+    private function syncUserLocalMaster(User $targetUser, ?string $oldNrp = null, bool $createKaryawanIfMissing = true): void
+    {
+        if ($targetUser->isAdmin() || $targetUser->isSuperadmin()) {
+            try {
+                app(\App\Contracts\SheetRepositoryInterface::class)->clearCache('users');
+            } catch (\Throwable $e) {}
+            Cache::forget('sheet_all_users');
+            Cache::forget('last_sheet_users_pull_time');
+            return;
+        }
+
+        $cleanNrp = trim((string)($targetUser->nrp ?? ''));
+        $newNama = trim((string)$targetUser->nama);
+        $newEmail = strtolower(trim((string)$targetUser->email));
+        $newDept = trim((string)($targetUser->departemen ?? ''));
+        $newDiv = trim((string)($targetUser->divisi ?? ''));
+
+        if ($cleanNrp !== '') {
+            $existingKaryawan = DB::table('karyawan')->where('nrp', $cleanNrp)->first();
+            if ($existingKaryawan) {
+                $karyawanUpdates = [
+                    'nama_lengkap' => $newNama,
+                    'email' => $newEmail,
+                    'updated_at' => now(),
+                ];
+                if ($newDept !== '' && strtoupper($newDept) !== 'ALL') {
+                    $karyawanUpdates['departemen'] = $newDept;
+                }
+                if ($newDiv !== '' && strtoupper($newDiv) !== 'ALL') {
+                    $karyawanUpdates['division'] = $newDiv;
+                }
+                DB::table('karyawan')->where('nrp', $cleanNrp)->update($karyawanUpdates);
+            } elseif ($createKaryawanIfMissing) {
+                $defaults = $this->resolveKaryawanDefaultsFromRole((string)$targetUser->role);
+                $levelForm = \App\Http\Controllers\PenilaianController::determineLevelForm([
+                    'jabatan' => $defaults['jabatan'],
+                    'kj' => $defaults['kj'],
+                    'golongan' => $defaults['golongan'],
+                ]);
+                DB::table('karyawan')->insert([
+                    'nrp' => $cleanNrp,
+                    'nama_lengkap' => $newNama,
+                    'email' => $newEmail,
+                    'jabatan' => $defaults['jabatan'],
+                    'golongan' => $defaults['golongan'],
+                    'kj' => $defaults['kj'],
+                    'level_form' => $levelForm,
+                    'departemen' => ($newDept !== '' && strtoupper($newDept) !== 'ALL') ? $newDept : 'ALL',
+                    'division' => ($newDiv !== '' && strtoupper($newDiv) !== 'ALL') ? $newDiv : 'ALL',
+                    'tgl_masuk' => date('d-M-y'),
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+
+            $nrpMatches = array_values(array_unique(array_filter([$cleanNrp, $oldNrp ? trim($oldNrp) : ''])));
+            foreach ($nrpMatches as $matchNrp) {
+                DB::table('dokumen')->where('nrp_foreman', $matchNrp)->update(['nama_foreman' => $newNama]);
+                DB::table('dokumen')->where('nrp_section_head', $matchNrp)->update(['nama_section_head' => $newNama]);
+                DB::table('dokumen')->where('nrp_dept_head', $matchNrp)->update(['nama_dept_head' => $newNama]);
+                DB::table('dokumen')->where('nrp_div_head', $matchNrp)->update(['nama_div_head' => $newNama]);
+            }
+
+            if (Schema::hasTable('tanda_tangan')) {
+                DB::table('tanda_tangan')->where('nrp', $cleanNrp)->update(['nama' => $newNama]);
+                DB::table('tanda_tangan')->where('user_id', $targetUser->id)->update(['nama' => $newNama]);
+            }
+        }
+
+        try {
+            $repo = app(\App\Contracts\SheetRepositoryInterface::class);
+            $repo->clearCache('users');
+            $repo->clearCache('karyawan');
+            $repo->clearCache('dokumen');
+        } catch (\Throwable $e) {}
+        Cache::forget('sheet_all_users');
+        Cache::forget('sheet_all_karyawan');
+        Cache::forget('sheet_all_dokumen');
+        Cache::forget('last_sheet_users_pull_time');
+    }
+
+    /**
+     * Lightweight targeted Google Spreadsheet sync for a single updated user (no full 12-sheet dump).
+     */
+    private function syncUserSpreadsheetLightweight(User $targetUser): void
+    {
+        \App\Services\GoogleSyncService::markLocalWritePending();
+
+        $runSync = function () use ($targetUser) {
+            try {
+                \App\Services\GoogleSyncService::syncUserUpsertRow($targetUser, false);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('User upsert Google sync notice: ' . $e->getMessage());
+            }
+
+            if (!$targetUser->isAdmin() && !$targetUser->isSuperadmin()) {
+                $cleanNrp = trim((string)($targetUser->nrp ?? ''));
+                if ($cleanNrp !== '') {
+                    try {
+                        \App\Services\GoogleSyncService::syncEmployeeRow('upsert', $cleanNrp, false);
+                    } catch (\Throwable $e) {
+                        \Illuminate\Support\Facades\Log::warning('User-to-Karyawan row sync notice: ' . $e->getMessage());
+                    }
+                }
+            }
+        };
+
+        if (function_exists('defer')) {
+            defer($runSync);
+        } else {
+            $runSync();
+        }
     }
 
     /**

@@ -608,7 +608,7 @@
                 </div>
                 <button @click="showEditModal = false" type="button" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer leading-none">&times;</button>
             </div>
-            <form :action="'/admin/karyawan/' + editKaryawan.nrp + '/update'" method="POST" class="p-6 space-y-4">
+            <form :action="'/admin/karyawan/' + editKaryawan.nrp + '/update'" method="POST" class="p-6 space-y-4" x-data="{ isSaving: false }" @submit="if (isSaving) { $event.preventDefault(); return; } isSaving = true;">
                 @csrf
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     
@@ -772,9 +772,9 @@
                             class="px-4 py-2 border border-slate-300 bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer transition">
                         Batal
                     </button>
-                    <button type="submit"
-                            class="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm cursor-pointer transition">
-                        Simpan Perubahan
+                    <button type="submit" :disabled="isSaving"
+                            class="px-5 py-2 bg-blue-700 hover:bg-blue-800 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm cursor-pointer transition">
+                        <span x-text="isSaving ? 'Menyimpan...' : 'Simpan Perubahan'">Simpan Perubahan</span>
                     </button>
                 </div>
             </form>

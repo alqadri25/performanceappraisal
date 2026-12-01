@@ -504,7 +504,7 @@
             </div>
 
             <!-- Modal Body Form with Scrollable Content & Pinned Sticky Footer -->
-            <form :action="formActionUrl" method="POST" class="flex flex-col flex-1 overflow-hidden">
+            <form :action="formActionUrl" method="POST" class="flex flex-col flex-1 overflow-hidden" @submit="if (isSubmitting) { $event.preventDefault(); return; } isSubmitting = true;">
                 @csrf
                 <input type="hidden" name="target_level" :value="primaryTargetLevel">
 
@@ -703,9 +703,9 @@
                         Batal
                     </button>
                     <button type="submit" 
-                            :disabled="selectedTargets.length === 0"
+                            :disabled="selectedTargets.length === 0 || isSubmitting"
                             class="px-4 py-2 bg-[#92302e] hover:bg-[#7e2524] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-xs font-bold transition shadow-xs cursor-pointer">
-                        Kembalikan Untuk Revisi
+                        <span x-text="isSubmitting ? 'Memproses...' : 'Kembalikan Untuk Revisi'">Kembalikan Untuk Revisi</span>
                     </button>
                 </div>
 
@@ -723,6 +723,7 @@ function revisiManager() {
         selectedTargets: [],
         alasanRevisi: '',
         formActionUrl: '',
+        isSubmitting: false,
 
         get primaryTargetLevel() {
             if (this.selectedTargets.includes('foreman')) return 'foreman';
@@ -734,6 +735,7 @@ function revisiManager() {
         },
 
         openRevisiModal(doc) {
+            this.isSubmitting = false;
             this.activeDoc = doc;
             this.alasanRevisi = '';
             this.selectedTargets = [];

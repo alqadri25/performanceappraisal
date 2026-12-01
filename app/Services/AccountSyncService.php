@@ -222,7 +222,6 @@ class AccountSyncService
                 $existingUser->delete();
                 // Fast non-blocking background delete from Google Spreadsheet sheet 'users'
                 GoogleSyncService::syncUserDeleteRowAsync($cleanNrp, $email);
-                GoogleSyncService::syncTablesAsync(['users']);
                 return [
                     'action' => 'deleted',
                     'nrp' => $cleanNrp,

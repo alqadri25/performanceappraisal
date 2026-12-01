@@ -623,7 +623,7 @@ class GoogleSyncService
     /**
      * Synchronize specific table(s) in real time to Google Spreadsheet via Apps Script Web App
      */
-    public static function syncTables(array $tables): array
+    public static function syncTables(array $tables, bool $includeDerivedReports = true): array
     {
         $config = self::getConfig();
         $appscriptUrl = $config['appscript_url'] ?? '';
@@ -640,7 +640,7 @@ class GoogleSyncService
             'Dokumen_Dinilai_DivisionHead' => 'division_head',
             'Dokumen_Dinilai_Secretary' => 'secretary',
         ];
-        if (in_array('karyawan', $tables) || in_array('dokumen', $tables) || in_array('nilai', $tables) || in_array('Dokumen_Dinilai', $tables)) {
+        if ($includeDerivedReports && (in_array('karyawan', $tables) || in_array('dokumen', $tables) || in_array('nilai', $tables) || in_array('Dokumen_Dinilai', $tables))) {
             if (!in_array('Dokumen_Dinilai', $tables)) $tables[] = 'Dokumen_Dinilai';
             foreach (array_keys($dokumenDinilaiRoleSheets) as $roleSheet) {
                 if (!in_array($roleSheet, $tables)) $tables[] = $roleSheet;
@@ -782,7 +782,7 @@ class GoogleSyncService
      * Fast single employee row sync to Google Spreadsheet (Add / Edit / Delete).
      * Synchronous execution with short timeout and automatic fallback.
      */
-    public static function syncEmployeeRow(string $action, string $nrp): array
+    public static function syncEmployeeRow(string $action, string $nrp, bool $allowFullFallback = true): array
     {
         $config = self::getConfig();
         $appscriptUrl = $config['appscript_url'] ?? '';
@@ -815,7 +815,7 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout(15)->withoutVerifying()->post($appscriptUrl, $payload);
+            $response = Http::timeout(5)->withoutVerifying()->post($appscriptUrl, $payload);
             if ($response->successful()) {
                 $body = $response->json();
                 if (isset($body['status']) && $body['status'] === 'success') {
@@ -827,15 +827,15 @@ class GoogleSyncService
                     return ['success' => true, 'fast_path' => true, 'data' => $body];
                 }
                 // Fallback jika Google Apps Script versi lama belum mendukung endpoint upsert_row / delete_row
-                if (isset($body['status']) && $body['status'] === 'unknown_action' && $cleanAction !== 'delete_row') {
+                if ($allowFullFallback && isset($body['status']) && $body['status'] === 'unknown_action' && $cleanAction !== 'delete_row') {
                     Log::info("Apps Script does not support {$cleanAction}, falling back to full syncTables.");
                     return self::syncTables(['karyawan', 'dokumen']);
                 }
             }
             return ['success' => false, 'status' => $response->status()];
         } catch (\Throwable $e) {
-            Log::warning("Fast Google sync failed: " . $e->getMessage() . ($cleanAction === 'delete_row' ? '' : ", falling back to syncTables"));
-            if ($cleanAction === 'delete_row') {
+            Log::warning("Fast Google sync failed: " . $e->getMessage() . ((!$allowFullFallback || $cleanAction === 'delete_row') ? '' : ", falling back to syncTables"));
+            if (!$allowFullFallback || $cleanAction === 'delete_row') {
                 return ['success' => false, 'error' => $e->getMessage()];
             }
             return self::syncTables(['karyawan', 'dokumen']);
@@ -850,7 +850,7 @@ class GoogleSyncService
     public static function syncEmployeeRowAsync(string $action, string $nrp): void
     {
         if (self::isServerless() || $action === 'delete') {
-            self::syncEmployeeRow($action, $nrp);
+            self::syncEmployeeRow($action, $nrp, false);
             return;
         }
 
@@ -941,7 +941,7 @@ class GoogleSyncService
      * Fast single user upsert to sheet 'users' in Google Spreadsheet.
      * Updates name, email, password, role, nrp, divisi, departemen, barcode in real time.
      */
-    public static function syncUserUpsertRow(\App\Models\User $user): array
+    public static function syncUserUpsertRow(\App\Models\User $user, bool $allowFullFallback = true): array
     {
         $config = self::getConfig();
         $appscriptUrl = $config['appscript_url'] ?? '';
@@ -976,7 +976,7 @@ class GoogleSyncService
         ];
 
         try {
-            $response = Http::timeout(15)->withoutVerifying()->post($appscriptUrl, $payload);
+            $response = Http::timeout(5)->withoutVerifying()->post($appscriptUrl, $payload);
             if ($response->successful()) {
                 $body = $response->json();
                 if (isset($body['status']) && $body['status'] === 'success') {
@@ -988,10 +988,10 @@ class GoogleSyncService
                     return ['success' => true, 'fast_path' => true, 'data' => $body];
                 }
             }
-            return self::syncTables(['users']);
+            return $allowFullFallback ? self::syncTables(['users']) : ['success' => false, 'status' => $response->status()];
         } catch (\Throwable $e) {
-            Log::warning("Fast user upsert Google sync notice: " . $e->getMessage() . ", fallback full sync");
-            return self::syncTables(['users']);
+            Log::warning("Fast user upsert Google sync notice: " . $e->getMessage());
+            return $allowFullFallback ? self::syncTables(['users']) : ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
@@ -1001,12 +1001,12 @@ class GoogleSyncService
     public static function syncUserUpsertRowAsync(\App\Models\User $user): void
     {
         if (self::isServerless()) {
-            self::syncUserUpsertRow($user);
+            self::syncUserUpsertRow($user, false);
             return;
         }
 
         try {
-            self::syncUserUpsertRow($user);
+            self::syncUserUpsertRow($user, false);
         } catch (\Throwable $e) {
             Log::warning("Async Google sync user upsert failed: " . $e->getMessage());
         }
@@ -1416,10 +1416,14 @@ class GoogleSyncService
      * Non-blocking Async Dispatch for Tables Sync to Google Spreadsheet.
      * Fires artisan google:sync-row sync_all in background immediately (< 5ms response time).
      */
-    public static function syncTablesAsync(array $tables = []): void
+    public static function syncTablesAsync(array $tables = [], bool $includeDerivedReports = true): void
     {
         if (self::isServerless()) {
-            self::syncTables($tables ?: ['karyawan', 'dokumen']);
+            try {
+                self::syncTables($tables ?: ['karyawan', 'dokumen'], $includeDerivedReports);
+            } catch (\Throwable $e) {
+                Log::warning("Serverless syncTables failed: " . $e->getMessage());
+            }
             return;
         }
 

@@ -3673,90 +3673,111 @@ class AdminController extends Controller
             'keterangan' => trim((string)($validated['keterangan'] ?? ($karyawan['keterangan'] ?? ''))) ?: null,
         ];
 
-        $this->repository->update('karyawan', 'nrp', $nrp, $updateData);
-        $this->repository->clearCache('karyawan');
-
-        // Cascade updated employee name and valid email to app_users, supervisor fields in dokumen, and signatures
         $empName = $updateData['nama_lengkap'];
         $empEmail = $updateData['email'];
-        $linkedUser = DB::table('app_users')->where('nrp', $nrp)->first();
-        if ($linkedUser) {
-            $bc = User::generateBarcodeDataUri($nrp, $empName, $linkedUser->role);
-            $userUpdates = [
-                'nama' => $empName,
-                'departemen' => $updateData['departemen'] !== 'ALL' ? $updateData['departemen'] : DB::raw('departemen'),
-                'barcodettd' => $bc,
-                'ttdbarcode' => $bc,
-                'updated_at' => now(),
-            ];
-            if ($empEmail !== '') {
-                $userUpdates['email'] = $empEmail;
+
+        DB::transaction(function () use ($nrp, $updateData, $empName, $empEmail, $freshKodeForm) {
+            $this->repository->update('karyawan', 'nrp', $nrp, $updateData);
+
+            // Cascade updated employee name and valid email to app_users, supervisor fields in dokumen, and signatures
+            $linkedUser = DB::table('app_users')->where('nrp', $nrp)->first();
+            if ($linkedUser) {
+                $bc = User::generateBarcodeDataUri($nrp, $empName, $linkedUser->role);
+                $userUpdates = [
+                    'nama' => $empName,
+                    'departemen' => $updateData['departemen'] !== 'ALL' ? $updateData['departemen'] : DB::raw('departemen'),
+                    'barcodettd' => $bc,
+                    'ttdbarcode' => $bc,
+                    'updated_at' => now(),
+                ];
+                if ($empEmail !== '') {
+                    $userUpdates['email'] = $empEmail;
+                }
+                DB::table('app_users')->where('id', $linkedUser->id)->update($userUpdates);
             }
-            DB::table('app_users')->where('id', $linkedUser->id)->update($userUpdates);
-        }
 
-        DB::table('dokumen')->where('nrp_foreman', $nrp)->update(['nama_foreman' => $empName]);
-        DB::table('dokumen')->where('nrp_section_head', $nrp)->update(['nama_section_head' => $empName]);
-        DB::table('dokumen')->where('nrp_dept_head', $nrp)->update(['nama_dept_head' => $empName]);
-        DB::table('dokumen')->where('nrp_div_head', $nrp)->update(['nama_div_head' => $empName]);
+            DB::table('dokumen')->where('nrp_foreman', $nrp)->update(['nama_foreman' => $empName]);
+            DB::table('dokumen')->where('nrp_section_head', $nrp)->update(['nama_section_head' => $empName]);
+            DB::table('dokumen')->where('nrp_dept_head', $nrp)->update(['nama_dept_head' => $empName]);
+            DB::table('dokumen')->where('nrp_div_head', $nrp)->update(['nama_div_head' => $empName]);
 
-        if (Schema::hasTable('tanda_tangan')) {
-            DB::table('tanda_tangan')->where('nrp', $nrp)->update(['nama' => $empName]);
-        }
+            if (Schema::hasTable('tanda_tangan')) {
+                DB::table('tanda_tangan')->where('nrp', $nrp)->update(['nama' => $empName]);
+            }
 
+            // Synchronize supervisor hierarchy to dokumen table with batched lookup (2 queries max)
+            $kRow = DB::table('karyawan')->where('nrp', $nrp)->first();
+            if ($kRow) {
+                $nrpF = !empty($kRow->nrp_foreman) ? trim((string)$kRow->nrp_foreman) : null;
+                $nrpS = !empty($kRow->nrp_section_head) ? trim((string)$kRow->nrp_section_head) : null;
+                $nrpD = !empty($kRow->nrp_dept_head) ? trim((string)$kRow->nrp_dept_head) : null;
+                $nrpDiv = !empty($kRow->nrp_div_head) ? trim((string)$kRow->nrp_div_head) : null;
+
+                $supNrps = array_values(array_unique(array_filter([$nrpF, $nrpS, $nrpD, $nrpDiv])));
+                $supNameMap = [];
+                if (!empty($supNrps)) {
+                    foreach (DB::table('karyawan')->whereIn('nrp', $supNrps)->select('nrp', 'nama_lengkap')->get() as $sr) {
+                        if (!empty($sr->nama_lengkap)) {
+                            $supNameMap[(string)$sr->nrp] = $sr->nama_lengkap;
+                        }
+                    }
+                    $missingNrps = array_diff($supNrps, array_keys($supNameMap));
+                    if (!empty($missingNrps)) {
+                        foreach (DB::table('app_users')->whereIn('nrp', $missingNrps)->select('nrp', 'nama')->get() as $su) {
+                            if (!empty($su->nama)) {
+                                $supNameMap[(string)$su->nrp] = $su->nama;
+                            }
+                        }
+                    }
+                }
+
+                $docUpdates = [
+                    'nrp_foreman' => $nrpF,
+                    'nama_foreman' => $nrpF ? ($supNameMap[$nrpF] ?? null) : null,
+                    'nrp_section_head' => $nrpS,
+                    'nama_section_head' => $nrpS ? ($supNameMap[$nrpS] ?? null) : null,
+                    'nrp_dept_head' => $nrpD,
+                    'nama_dept_head' => $nrpD ? ($supNameMap[$nrpD] ?? null) : null,
+                    'nrp_div_head' => $nrpDiv,
+                    'nama_div_head' => $nrpDiv ? ($supNameMap[$nrpDiv] ?? null) : null,
+                    'updated_at' => now()->toDateTimeString(),
+                ];
+
+                $existingDoc = DB::table('dokumen')->where('nrp', $nrp)->orderByDesc('id')->first();
+                if ($existingDoc && in_array($existingDoc->status, ['draft', 'menunggu_foreman', 'belum_dinilai']) && empty($existingDoc->total_nilai)) {
+                    $docUpdates['kode_form'] = $freshKodeForm;
+                }
+
+                DB::table('dokumen')->where('nrp', $nrp)->update($docUpdates);
+            }
+        });
+
+        $this->repository->clearCache('karyawan');
         $this->repository->clearCache('users');
+        $this->repository->clearCache('dokumen');
         Cache::forget('sheet_all_users');
 
-        // Synchronize supervisor hierarchy to dokumen table
-        $kRow = DB::table('karyawan')->where('nrp', $nrp)->first();
-        if ($kRow) {
-            $getName = function (?string $n) {
-                if (!$n) return null;
-                $row = DB::table('karyawan')->where('nrp', $n)->first();
-                if ($row && !empty($row->nama_lengkap)) return $row->nama_lengkap;
-                $u = DB::table('app_users')->where('nrp', $n)->first();
-                return $u ? $u->nama : null;
-            };
-
-            $nrpF = !empty($kRow->nrp_foreman) ? trim((string)$kRow->nrp_foreman) : null;
-            $nrpS = !empty($kRow->nrp_section_head) ? trim((string)$kRow->nrp_section_head) : null;
-            $nrpD = !empty($kRow->nrp_dept_head) ? trim((string)$kRow->nrp_dept_head) : null;
-            $nrpDiv = !empty($kRow->nrp_div_head) ? trim((string)$kRow->nrp_div_head) : null;
-
-            $docUpdates = [
-                'nrp_foreman' => $nrpF,
-                'nama_foreman' => $nrpF ? $getName($nrpF) : null,
-                'nrp_section_head' => $nrpS,
-                'nama_section_head' => $nrpS ? $getName($nrpS) : null,
-                'nrp_dept_head' => $nrpD,
-                'nama_dept_head' => $nrpD ? $getName($nrpD) : null,
-                'nrp_div_head' => $nrpDiv,
-                'nama_div_head' => $nrpDiv ? $getName($nrpDiv) : null,
-                'updated_at' => now()->toDateTimeString(),
-            ];
-
-            $existingDoc = DB::table('dokumen')->where('nrp', $nrp)->orderByDesc('id')->first();
-            if ($existingDoc && in_array($existingDoc->status, ['draft', 'menunggu_foreman', 'belum_dinilai']) && empty($existingDoc->total_nilai)) {
-                $docUpdates['kode_form'] = $freshKodeForm;
-            }
-
-            DB::table('dokumen')->where('nrp', $nrp)->update($docUpdates);
-            $this->repository->clearCache('dokumen');
-        }
-
-        // Fast real-time sync for this employee's account (< 15ms):
-        // Automatically creates account if promoted/qualified (KJ > 5 or leadership),
-        // and AUTOMATICALLY DELETES account from app_users and Google Spreadsheet if demoted to KJ <= 5 (e.g. STAF KJ 2/3/4/5)
+        // Fast real-time sync for this employee's account (< 15ms)
         try {
             \App\Services\AccountSyncService::syncAccountForEmployee($nrp);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning("Account sync error in updateKaryawan: " . $e->getMessage());
         }
 
-        // Sinkronisasi update karyawan ke Google Spreadsheet secara background non-blocking (< 5ms)
+        // Targeted single-row upsert to Google Spreadsheet (non-blocking via defer after response)
         \App\Services\GoogleSyncService::markLocalWritePending(45);
-        \App\Services\GoogleSyncService::syncEmployeeRowAsync('upsert', $nrp);
-        \App\Services\GoogleSyncService::syncTablesAsync(['karyawan', 'dokumen', 'users']);
+        $runEmpSync = function () use ($nrp) {
+            try {
+                \App\Services\GoogleSyncService::syncEmployeeRow('upsert', $nrp, false);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Employee row sync notice in updateKaryawan: " . $e->getMessage());
+            }
+        };
+        if (function_exists('defer')) {
+            defer($runEmpSync);
+        } else {
+            $runEmpSync();
+        }
 
         $prevUrl = (string)url()->previous();
         $redirectTo = str_contains($prevUrl, '/superadmin/karyawan')
@@ -4282,20 +4303,9 @@ class AdminController extends Controller
         }
         $levelsToInvalidate = array_values(array_unique($levelsToInvalidate));
 
-        // Hapus berkas tanda tangan fisik & hapus record di tabel tanda_tangan
         $oldTtds = DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->get();
-        foreach ($oldTtds as $t) {
-            if (!empty($t->ttd_image) && Storage::disk('public')->exists($t->ttd_image)) {
-                try { Storage::disk('public')->delete($t->ttd_image); } catch (\Throwable $e) {}
-            }
-        }
-        DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->delete();
 
         // Tentukan tingkat penilaian (nilai) yang HARUS DIHAPUS dari database:
-        // Aturan ketat:
-        // - Revisi ke Section Head (atau Foreman): Nilai Dept Head dan Division Head WAJIB DIHAPUS dari DB!
-        // - Revisi ke Dept Head: Nilai Division Head WAJIB DIHAPUS dari DB!
-        // - Jika opsi $resetNilai dicentang: Nilai pada level target itu sendiri JUGA dihapus bersih!
         $scoresToWipe = [];
         if ($isKaryawan07006) {
             if (in_array($primaryTarget, ['foreman', 'section_head'])) {
@@ -4317,10 +4327,6 @@ class AdminController extends Controller
                 }
             }
         } elseif ($isGol4Up) {
-            // Form 07-006:
-            // Slot 'foreman' = Mandiri (Section Head)
-            // Slot 'section_head' = Dept Head
-            // Slot 'dept_head' = Div Head
             if (in_array($primaryTarget, ['foreman', 'section_head'])) {
                 $scoresToWipe = ['section_head', 'dept_head', 'div_head', 'division_head'];
                 if ($resetNilai) {
@@ -4337,10 +4343,6 @@ class AdminController extends Controller
                 }
             }
         } else {
-            // Form Standar:
-            // Slot 'foreman' = Foreman
-            // Slot 'section_head' = Section Head
-            // Slot 'dept_head' = Dept Head
             if ($primaryTarget === 'foreman') {
                 $scoresToWipe = ['section_head', 'dept_head', 'div_head', 'division_head'];
                 if ($resetNilai) {
@@ -4363,10 +4365,6 @@ class AdminController extends Controller
             }
         }
 
-        if (!empty($scoresToWipe)) {
-            DB::table('nilai')->where('dokumen_id', $id)->whereIn('level', array_unique($scoresToWipe))->delete();
-        }
-
         // Update status dokumen & bersihkan nilai akhir jika kembali ke tahap awal
         $docUpdates = [
             'status' => $newStatus,
@@ -4379,9 +4377,40 @@ class AdminController extends Controller
             $docUpdates['grade_original'] = null;
         }
 
-        DB::table('dokumen')->where('id', $id)->update($docUpdates);
+        $targetLabels = array_map(fn($t) => match($t) {
+            'foreman' => 'Foreman',
+            'section_head' => 'Section Head',
+            'dept_head' => 'Department Head',
+            'div_head' => 'Division Head',
+            default => strtoupper($t),
+        }, $targetLevels);
+        $targetLabelStr = implode(', ', $targetLabels);
 
-        $this->repository->update('dokumen', 'id', $id, $docUpdates);
+        DB::transaction(function () use ($id, $levelsToInvalidate, $scoresToWipe, $docUpdates, $user, $karyawan, $targetLabelStr, $alasan, $resetNilai) {
+            DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->delete();
+
+            if (!empty($scoresToWipe)) {
+                DB::table('nilai')->where('dokumen_id', $id)->whereIn('level', array_unique($scoresToWipe))->delete();
+            }
+
+            DB::table('dokumen')->where('id', $id)->update($docUpdates);
+
+            $this->repository->insert('audit_log', [
+                'waktu' => now()->toDateTimeString(),
+                'user_id' => $user->id,
+                'aksi' => 'admin_revisi_penilaian',
+                'dokumen_id' => $id,
+                'detail' => "{$user->nama} merevisi form penilaian {$karyawan->nama_lengkap} (NRP: {$karyawan->nrp}) kembali ke {$targetLabelStr}. Alasan: {$alasan}" . ($resetNilai ? ' (Nilai di-reset)' : ' (Nilai lama disimpan sebagai draf)'),
+                'created_at' => now()->toDateTimeString(),
+            ]);
+        });
+
+        // Hapus berkas tanda tangan fisik setelah transaksi DB berhasil
+        foreach ($oldTtds as $t) {
+            if (!empty($t->ttd_image) && Storage::disk('public')->exists($t->ttd_image)) {
+                try { Storage::disk('public')->delete($t->ttd_image); } catch (\Throwable $e) {}
+            }
+        }
 
         // Clear cache
         $this->repository->clearCache('dokumen');
@@ -4393,29 +4422,20 @@ class AdminController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
-        // Catat Audit Log
-        $targetLabels = array_map(fn($t) => match($t) {
-            'foreman' => 'Foreman',
-            'section_head' => 'Section Head',
-            'dept_head' => 'Department Head',
-            'div_head' => 'Division Head',
-            default => strtoupper($t),
-        }, $targetLevels);
-        $targetLabelStr = implode(', ', $targetLabels);
-
-        $this->repository->insert('audit_log', [
-            'waktu' => now()->toDateTimeString(),
-            'user_id' => $user->id,
-            'aksi' => 'admin_revisi_penilaian',
-            'dokumen_id' => $id,
-            'detail' => "{$user->nama} merevisi form penilaian {$karyawan->nama_lengkap} (NRP: {$karyawan->nrp}) kembali ke {$targetLabelStr}. Alasan: {$alasan}" . ($resetNilai ? ' (Nilai di-reset)' : ' (Nilai lama disimpan sebagai draf)'),
-            'created_at' => now()->toDateTimeString(),
-        ]);
-
-        // Realtime sync ke spreadsheet secara background non-blocking (< 5ms)
-        try {
-            GoogleSyncService::syncTablesAsync(['dokumen', 'tanda_tangan', 'nilai', 'audit_log']);
-        } catch (\Throwable $e) {}
+        // Sinkronisasi ringan hanya tabel operasional revisi (non-blocking via defer setelah respons terkirim)
+        GoogleSyncService::markLocalWritePending(30);
+        $runRevSync = function () {
+            try {
+                GoogleSyncService::syncTablesAsync(['dokumen', 'tanda_tangan', 'nilai', 'audit_log'], false);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning("Revisi sync notice: " . $e->getMessage());
+            }
+        };
+        if (function_exists('defer')) {
+            defer($runRevSync);
+        } else {
+            $runRevSync();
+        }
 
         return back()->with('success', "Form penilaian {$karyawan->nama_lengkap} ({$karyawan->nrp}) berhasil dikembalikan untuk dinilai ulang oleh {$targetLabelStr}. Status saat ini: " . ucwords(str_replace('_', ' ', $newStatus)) . ".");
     }
