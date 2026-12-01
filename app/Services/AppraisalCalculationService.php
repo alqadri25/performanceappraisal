@@ -501,14 +501,17 @@ class AppraisalCalculationService
     }
 
     /**
-     * Convert Total Score (1-5) into Musashi Grade Letter (S, A, B, C, K)
+     * Convert Total Score into Musashi Grade Letter (S, AS, A, B+, B, C, K)
      */
     public function scoreToGrade(float $score): string
     {
-        if ($score > 4.50) return 'S';
-        if ($score > 3.75) return 'A';
-        if ($score >= 3.00) return 'B';
-        if ($score >= 1.00) return 'C';
+        $rounded = round($score, 2);
+        if ($rounded >= 4.60) return 'S';
+        if ($rounded >= 4.15) return 'AS';
+        if ($rounded >= 3.75) return 'A';
+        if ($rounded >= 3.41) return 'B+';
+        if ($rounded >= 3.00) return 'B';
+        if ($rounded >= 1.00) return 'C';
         return 'K';
     }
 }

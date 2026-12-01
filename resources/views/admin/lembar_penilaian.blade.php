@@ -1322,11 +1322,13 @@ function lembarPenilaianPkHandler() {
         },
 
         getGrandGrade() {
-            const total = Number(this.getGrandTotal());
-            if (total >= 4.5) return 'S';
-            if (total >= 3.5) return 'A';
-            if (total >= 2.5) return 'B';
-            if (total >= 1.5) return 'C';
+            const total = Math.round(Number(this.getGrandTotal()) * 100) / 100;
+            if (total >= 4.60) return 'S';
+            if (total >= 4.15) return 'AS';
+            if (total >= 3.75) return 'A';
+            if (total >= 3.41) return 'B+';
+            if (total >= 3.00) return 'B';
+            if (total >= 1.00) return 'C';
             return 'K';
         },
 

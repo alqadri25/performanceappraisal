@@ -2991,17 +2991,21 @@ function penilaianApp() {
         dockingGrade: '{{ $dokumen['docking_final'] ?? ($dokumen['grade_original'] ?? '') }}',
         hasDockingChanged: {{ !empty($dokumen['docking_final']) && ($dokumen['docking_final'] !== ($dokumen['grade_original'] ?? '')) ? 'true' : 'false' }},
         calcScoreToGrade(score) {
-            let s = parseFloat(score || 0);
+            let s = Math.round(parseFloat(score || 0) * 100) / 100;
             if (s <= 0) return 'K';
             if (s > 5) {
-                if (s > 90) return 'S';
-                if (s > 75) return 'A';
+                if (s >= 92) return 'S';
+                if (s >= 83) return 'AS';
+                if (s >= 75) return 'A';
+                if (s >= 68.2) return 'B+';
                 if (s >= 60) return 'B';
                 if (s >= 20) return 'C';
                 return 'K';
             }
-            if (s > 4.50) return 'S';
-            if (s > 3.75) return 'A';
+            if (s >= 4.60) return 'S';
+            if (s >= 4.15) return 'AS';
+            if (s >= 3.75) return 'A';
+            if (s >= 3.41) return 'B+';
             if (s >= 3.00) return 'B';
             if (s >= 1.00) return 'C';
             return 'K';
@@ -3137,13 +3141,15 @@ function penilaianApp() {
             this.autoSesuaikanRankTersedia();
         },
         applyGradeUpperBoundToForm(targetRank) {
-            let targetMax = 3.75;
+            let targetMax = 3.40;
             let baseVal = 3;
             if (targetRank === 'S') { targetMax = 5.00; baseVal = 5; }
-            else if (targetRank === 'A') { targetMax = 4.50; baseVal = 4; }
-            else if (targetRank === 'B') { targetMax = 3.75; baseVal = 3; }
-            else if (targetRank === 'C') { targetMax = 2.95; baseVal = 2; }
-            else if (targetRank === 'K') { targetMax = 0.95; baseVal = 1; }
+            else if (targetRank === 'AS') { targetMax = 4.59; baseVal = 4; }
+            else if (targetRank === 'A') { targetMax = 4.14; baseVal = 4; }
+            else if (targetRank === 'B+') { targetMax = 3.74; baseVal = 3; }
+            else if (targetRank === 'B') { targetMax = 3.40; baseVal = 3; }
+            else if (targetRank === 'C') { targetMax = 2.99; baseVal = 2; }
+            else if (targetRank === 'K') { targetMax = 0.99; baseVal = 1; }
 
             let targetObj = this.scoresDeptHead;
             if (!targetObj || Object.keys(targetObj).length === 0) {
