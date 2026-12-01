@@ -2769,6 +2769,8 @@ class AdminController extends Controller
             abort(403, 'Akses terbatas untuk Admin dan Superadmin.');
         }
 
+        GoogleSyncService::syncOperationalIfStale();
+
         // Build / refresh rows for targetdivision table and spreadsheet
         $divisionRows = GoogleSyncService::buildTargetDivisionRows();
 
@@ -3812,6 +3814,8 @@ class AdminController extends Controller
             abort(403, 'Akses terbatas untuk Admin dan Superadmin.');
         }
 
+        GoogleSyncService::syncOperationalIfStale();
+
         $calcService = app(AppraisalCalculationService::class);
 
         // Filter parameters
@@ -4465,6 +4469,8 @@ class AdminController extends Controller
             try {
                 \App\Services\GoogleSyncService::syncOperationalTablesFromGoogle(true);
             } catch (\Throwable $e) {}
+        } else {
+            \App\Services\GoogleSyncService::syncOperationalIfStale();
         }
 
         // Query audit_log dari DB

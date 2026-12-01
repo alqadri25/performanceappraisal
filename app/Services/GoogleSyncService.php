@@ -2699,6 +2699,21 @@ class GoogleSyncService
      * from Google Spreadsheet into local SQLite so signatures and document workflow states
      * persist seamlessly across container restarts, deploys, and idle periods.
      */
+    /**
+     * Lightweight auto-sync from Google Spreadsheet when local cache is stale (>10s) and no local write is pending.
+     */
+    public static function syncOperationalIfStale(): void
+    {
+        if (Cache::has('google_local_write_pending')) {
+            return;
+        }
+        try {
+            self::syncOperationalTablesFromGoogle(false);
+        } catch (\Throwable $e) {
+            Log::info('syncOperationalIfStale notice: ' . $e->getMessage());
+        }
+    }
+
     public static function syncOperationalTablesFromGoogle(bool $force = false): array
     {
         $cacheKey = 'last_google_operational_sync';
@@ -2713,7 +2728,7 @@ class GoogleSyncService
         }
 
         try {
-            $response = Http::timeout(25)->withoutVerifying()->get($appscriptUrl, [
+            $response = Http::timeout($force ? 25 : 10)->withoutVerifying()->get($appscriptUrl, [
                 'action' => 'pull_all',
             ]);
 
@@ -3079,15 +3094,23 @@ class GoogleSyncService
                 Cache::forget("sheet_all_karyawan");
                 Cache::forget("sheet_all_audit_log");
 
-                Cache::put($cacheKey, true, 10); // Active cache for 10 seconds
+                Cache::put($cacheKey, true, 25); // Active cache for 25 seconds
                 return ['status' => 'success', 'timestamp' => now()->toIso8601String()];
             }
         } catch (\Throwable $e) {
-            Cache::forget($cacheKey);
+            if (!$force) {
+                Cache::put($cacheKey, true, 15);
+            } else {
+                Cache::forget($cacheKey);
+            }
             Log::info('syncOperationalTablesFromGoogle non-blocking notice: ' . $e->getMessage());
         }
 
-        Cache::forget($cacheKey);
+        if (!$force) {
+            Cache::put($cacheKey, true, 15);
+        } else {
+            Cache::forget($cacheKey);
+        }
         return ['status' => 'offline_or_failed'];
     }
 

@@ -37,6 +37,7 @@ class PenilaianController extends Controller
     {
         /** @var User $user */
         $user = Auth::user();
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
         $allKaryawan = $this->repository->all('karyawan');
 
         $isDeptHeadUser = $user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head']);
@@ -1890,6 +1891,7 @@ class PenilaianController extends Controller
     {
         /** @var User $user */
         $user = Auth::user();
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
         $allKaryawan = $this->repository->all('karyawan');
 
         // Check if current user has an employee record for self-evaluation (Penilaian Mandiri)
@@ -6376,6 +6378,7 @@ class PenilaianController extends Controller
             return redirect()->route('karyawan.index');
         }
 
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
         $allKaryawan = $this->repository->all('karyawan');
         $allDocs = $this->repository->all('dokumen');
         $allNilai = $this->repository->all('nilai');
@@ -6831,6 +6834,7 @@ class PenilaianController extends Controller
             return redirect()->route('penilaian.div');
         }
 
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
         $allKaryawan = $this->repository->all('karyawan');
         $allDocs = $this->repository->all('dokumen');
         $allUsers = $this->repository->all('app_users');
@@ -7328,6 +7332,7 @@ class PenilaianController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
         $allKaryawan = $this->repository->all('karyawan');
         $allDocs = $this->repository->all('dokumen');
         $allUsers = $this->repository->all('app_users');
@@ -7812,6 +7817,7 @@ class PenilaianController extends Controller
     {
         /** @var User $user */
         $user = Auth::user();
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
 
         if (!$isDeptMode) {
             abort(403, 'Halaman Penyesuaian Penilaian untuk Division Head sudah dinonaktifkan.');
