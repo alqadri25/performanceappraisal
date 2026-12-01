@@ -4383,6 +4383,7 @@ class AdminController extends Controller
         // Query audit_log dari DB
         $query = DB::table('audit_log')
             ->leftJoin('app_users', 'audit_log.user_id', '=', 'app_users.id')
+            ->leftJoin('karyawan as actor_karyawan', 'app_users.nrp', '=', 'actor_karyawan.nrp')
             ->leftJoin('dokumen', 'audit_log.dokumen_id', '=', 'dokumen.id')
             ->leftJoin('karyawan', 'dokumen.nrp', '=', 'karyawan.nrp')
             ->select(
@@ -4390,6 +4391,7 @@ class AdminController extends Controller
                 'app_users.nama as user_nama',
                 'app_users.nrp as user_nrp',
                 'app_users.role as user_role',
+                'actor_karyawan.jabatan as actor_jabatan',
                 'dokumen.kode_form as doc_kode_form',
                 'dokumen.status as doc_status',
                 'karyawan.nama_lengkap as karyawan_nama',

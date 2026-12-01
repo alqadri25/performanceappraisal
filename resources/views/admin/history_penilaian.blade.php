@@ -262,6 +262,35 @@
                             $isTtd = str_contains($aksiLower, 'ttd') || str_contains($aksiLower, 'tanda_tangan') || str_contains($aksiLower, 'approve') || str_contains($aksiLower, 'selesai');
                             $isDraft = str_contains($aksiLower, 'draft') || str_contains($aksiLower, 'simpan');
 
+                            // Resolve actor name, role, and true jabatan label
+                            $parsedActorName = null;
+                            $parsedActorRole = null;
+                            if (preg_match('/^User\s+(.+?)\s+\(([^)]+)\)\s+/i', (string)($log->detail ?? ''), $mActor)) {
+                                $parsedActorName = trim($mActor[1]);
+                                $parsedActorRole = trim($mActor[2]);
+                            }
+                            $displayActorName = $log->user_nama ?: ($parsedActorName ?: ('User #' . ($log->user_id ?? '-')));
+                            $rawActorRole = strtolower(trim((string)($log->user_role ?: ($parsedActorRole ?? ''))));
+                            $rawActorJabatan = strtoupper(trim((string)($log->actor_jabatan ?? '')));
+
+                            $mappedJabatanLabel = match(true) {
+                                $rawActorRole === 'superadmin' => 'Superadmin',
+                                $rawActorRole === 'admin' => 'Admin',
+                                in_array($rawActorRole, ['div_head', 'division_head'], true) || str_contains($rawActorJabatan, 'DIVISION HEAD') || str_contains($rawActorJabatan, 'DIV HEAD') => 'Division Head',
+                                in_array($rawActorRole, ['dept_head', 'department_head'], true) || str_contains($rawActorJabatan, 'DEPARTMENT HEAD') || str_contains($rawActorJabatan, 'DEPT HEAD') || str_contains($rawActorJabatan, 'MANAGER') => 'Department Head',
+                                in_array($rawActorRole, ['section_head', 'sechead', 'section'], true) || str_contains($rawActorJabatan, 'SECTION HEAD') => 'Section Head',
+                                $rawActorRole === 'secretary' || str_contains($rawActorJabatan, 'SECRETARY') => 'Secretary',
+                                $rawActorRole === 'foreman' || str_contains($rawActorJabatan, 'FOREMAN') => 'Foreman',
+                                $rawActorRole !== '' => ucwords(str_replace('_', ' ', $rawActorRole)),
+                                $rawActorJabatan !== '' => ucwords(strtolower($rawActorJabatan)),
+                                default => '',
+                            };
+
+                            $displayAksiLabel = ucwords(str_replace('_', ' ', $log->aksi));
+                            if (str_starts_with($aksiLower, 'tanda_tangan_') && $mappedJabatanLabel !== '') {
+                                $displayAksiLabel = 'Tanda Tangan ' . $mappedJabatanLabel;
+                            }
+
                             $badgeClass = match(true) {
                                 $isRevisi => 'bg-rose-100 text-rose-900 border border-rose-300',
                                 $isTtd => 'bg-emerald-100 text-emerald-900 border border-emerald-300',
@@ -293,15 +322,15 @@
                             <!-- Aktor / Pengguna -->
                             <td class="py-2.5 px-3.5 border border-slate-300">
                                 <div class="font-bold text-slate-900 text-xs">
-                                    {{ $log->user_nama ?: ('User #' . ($log->user_id ?? '-')) }}
+                                    {{ $displayActorName }}
                                 </div>
                                 <div class="flex items-center gap-1.5 mt-1 flex-wrap">
                                     @if($log->user_nrp)
                                         <span class="font-mono text-[10px] text-slate-600 font-semibold">NRP: {{ $log->user_nrp }}</span>
                                     @endif
-                                    @if($log->user_role)
+                                    @if($mappedJabatanLabel !== '')
                                         <span class="px-1.5 py-0.2 rounded-none text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-300 uppercase">
-                                            {{ str_replace('_', ' ', $log->user_role) }}
+                                            {{ $mappedJabatanLabel }}
                                         </span>
                                     @endif
                                 </div>
@@ -310,7 +339,7 @@
                             <!-- Aksi -->
                             <td class="py-2.5 px-3.5 border border-slate-300 text-center whitespace-nowrap">
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-none text-[10.5px] font-bold uppercase tracking-wider {{ $badgeClass }}">
-                                    {{ ucwords(str_replace('_', ' ', $log->aksi)) }}
+                                    {{ $displayAksiLabel }}
                                 </span>
                             </td>
 
