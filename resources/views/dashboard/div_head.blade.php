@@ -8,13 +8,15 @@
     $pDiv = $totKaryawan > 0 ? round(($divFinalTotalDinilai / $totKaryawan) * 100) : 0;
     $pendingDiv = count($incomingDocsDivHead);
 
-    // Target Distribution
+    // Target Distribution (7 Kategori Grade)
     $targetS = $divTargetCounts['S'] ?? 0;
+    $targetAS = $divTargetCounts['AS'] ?? 0;
     $targetA = $divTargetCounts['A'] ?? 0;
+    $targetBPlus = $divTargetCounts['B+'] ?? 0;
     $targetB = $divTargetCounts['B'] ?? 0;
     $targetC = $divTargetCounts['C'] ?? 0;
     $targetK = $divTargetCounts['K'] ?? 0;
-    $sumDivTargets = $targetS + $targetA + $targetB + $targetC + $targetK;
+    $sumDivTargets = $targetS + $targetAS + $targetA + $targetBPlus + $targetB + $targetC + $targetK;
     $effectiveTotalTargetDiv = isset($totalTargetDiv) ? (int)$totalTargetDiv : $sumDivTargets;
 
     // Dept Head Hasil
@@ -31,13 +33,25 @@
     $finC = $divFinalGradeCounts['C'] ?? 0;
     $finK = $divFinalGradeCounts['K'] ?? 0;
 
-    // Actual Grade Distribution across Division (Informational)
+    // Actual Grade Distribution across All Divisions (Finalized by Division Head)
     $actS = $divActualGradeCounts['S'] ?? 0;
+    $actAS = $divActualGradeCounts['AS'] ?? 0;
     $actA = $divActualGradeCounts['A'] ?? 0;
+    $actBPlus = $divActualGradeCounts['B+'] ?? 0;
     $actB = $divActualGradeCounts['B'] ?? 0;
     $actC = $divActualGradeCounts['C'] ?? 0;
     $actK = $divActualGradeCounts['K'] ?? 0;
-    $sumActual = $actS + $actA + $actB + $actC + $actK;
+    $sumActual = $actS + $actAS + $actA + $actBPlus + $actB + $actC + $actK;
+
+    // Actual Grade Distribution for Logged-in Division Head (ANDA)
+    $andaS = $divActualAndaGradeCounts['S'] ?? 0;
+    $andaAS = $divActualAndaGradeCounts['AS'] ?? 0;
+    $andaA = $divActualAndaGradeCounts['A'] ?? 0;
+    $andaBPlus = $divActualAndaGradeCounts['B+'] ?? 0;
+    $andaB = $divActualAndaGradeCounts['B'] ?? 0;
+    $andaC = $divActualAndaGradeCounts['C'] ?? 0;
+    $andaK = $divActualAndaGradeCounts['K'] ?? 0;
+    $sumActualAnda = $andaS + $andaAS + $andaA + $andaBPlus + $andaB + $andaC + $andaK;
 @endphp
 
 <div class="space-y-6">
@@ -388,7 +402,7 @@
         </div>
     </div>
 
-    <!-- 5. Target Penilaian Divisi (Compact Summary Table - Form 07-006 Semua Divisi) -->
+    <!-- 5. Target Penilaian Divisi (Compact Summary Table - Semua Divisi) -->
     <div class="bg-white rounded-none border border-slate-300 shadow-sm flex flex-col justify-between min-w-0">
         <div>
             <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -397,15 +411,18 @@
                         Target Penilaian Divisi
                     </h3>
                     <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
-                        Target kuota semua divisi (Form 07-006) dari Admin / Super Admin untuk kategori nilai S, A, B, C, K &amp; akumulasi sudah dinilai semua divisi
+                        Target kuota penilaian seluruh divisi berdasarkan kategori grade dan progres penyelesaian penilaian.
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-blue-50 text-blue-800 border border-blue-200">
-                        Target 07-006: {{ $sumDivTargets }} Orang
+                        Total Target: {{ $sumDivTargets }} Orang
                     </span>
                     <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        Sudah Dinilai: {{ $sumActual }} Orang
+                        Sudah Dinilai (All): {{ $sumActual }} Orang
+                    </span>
+                    <span class="text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-none bg-rose-50 text-[#92302e] border border-rose-200">
+                        Sudah Dinilai (Anda): {{ $sumActualAnda }} Orang
                     </span>
                 </div>
             </div>
@@ -416,18 +433,21 @@
                         <thead>
                             <tr class="border-b border-slate-300 text-slate-700 font-extrabold bg-slate-100 text-xs sm:text-sm uppercase tracking-wider">
                                 <th class="py-3 px-4 border-r border-slate-300">Kategori Nilai</th>
-                                <th class="py-3 px-4 text-center border-r border-slate-300 w-44">Target Kuota</th>
-                                <th class="py-3 px-4 text-center w-44">Sudah Dinilai</th>
+                                <th class="py-3 px-4 text-center border-r border-slate-300 w-40">Target Kuota</th>
+                                <th class="py-3 px-4 text-center border-r border-slate-300 w-44">SUDAH DINILAI (ALL)</th>
+                                <th class="py-3 px-4 text-center w-44">SUDAH DINILAI (ANDA)</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 bg-white">
                             @php
                                 $divGradeRows = [
-                                    ['code' => 'S', 'label' => 'Grade S', 'badge' => 'bg-purple-100 text-purple-900 border-purple-300', 'actText' => 'text-purple-700', 'subText' => 'text-purple-900/70', 'target' => $targetS, 'actual' => $actS],
-                                    ['code' => 'A', 'label' => 'Grade A', 'badge' => 'bg-emerald-100 text-emerald-900 border-emerald-300', 'actText' => 'text-emerald-700', 'subText' => 'text-emerald-900/70', 'target' => $targetA, 'actual' => $actA],
-                                    ['code' => 'B', 'label' => 'Grade B', 'badge' => 'bg-blue-100 text-blue-900 border-blue-300', 'actText' => 'text-blue-700', 'subText' => 'text-blue-900/70', 'target' => $targetB, 'actual' => $actB],
-                                    ['code' => 'C', 'label' => 'Grade C', 'badge' => 'bg-amber-100 text-amber-900 border-amber-300', 'actText' => 'text-amber-700', 'subText' => 'text-amber-900/70', 'target' => $targetC, 'actual' => $actC],
-                                    ['code' => 'K', 'label' => 'Grade K', 'badge' => 'bg-rose-100 text-rose-900 border-rose-300', 'actText' => 'text-rose-700', 'subText' => 'text-rose-900/70', 'target' => $targetK, 'actual' => $actK],
+                                    ['code' => 'S', 'label' => 'Grade S', 'badge' => 'bg-purple-100 text-purple-900 border-purple-300', 'actText' => 'text-purple-700', 'subText' => 'text-purple-900/70', 'target' => $targetS, 'all' => $actS, 'anda' => $andaS],
+                                    ['code' => 'AS', 'label' => 'Grade AS', 'badge' => 'bg-indigo-100 text-indigo-900 border-indigo-300', 'actText' => 'text-indigo-700', 'subText' => 'text-indigo-900/70', 'target' => $targetAS, 'all' => $actAS, 'anda' => $andaAS],
+                                    ['code' => 'A', 'label' => 'Grade A', 'badge' => 'bg-emerald-100 text-emerald-900 border-emerald-300', 'actText' => 'text-emerald-700', 'subText' => 'text-emerald-900/70', 'target' => $targetA, 'all' => $actA, 'anda' => $andaA],
+                                    ['code' => 'B+', 'label' => 'Grade B+', 'badge' => 'bg-teal-100 text-teal-900 border-teal-300', 'actText' => 'text-teal-700', 'subText' => 'text-teal-900/70', 'target' => $targetBPlus, 'all' => $actBPlus, 'anda' => $andaBPlus],
+                                    ['code' => 'B', 'label' => 'Grade B', 'badge' => 'bg-blue-100 text-blue-900 border-blue-300', 'actText' => 'text-blue-700', 'subText' => 'text-blue-900/70', 'target' => $targetB, 'all' => $actB, 'anda' => $andaB],
+                                    ['code' => 'C', 'label' => 'Grade C', 'badge' => 'bg-amber-100 text-amber-900 border-amber-300', 'actText' => 'text-amber-700', 'subText' => 'text-amber-900/70', 'target' => $targetC, 'all' => $actC, 'anda' => $andaC],
+                                    ['code' => 'K', 'label' => 'Grade K', 'badge' => 'bg-rose-100 text-rose-900 border-rose-300', 'actText' => 'text-rose-700', 'subText' => 'text-rose-900/70', 'target' => $targetK, 'all' => $actK, 'anda' => $andaK],
                                 ];
                             @endphp
                             @foreach($divGradeRows as $gr)
@@ -443,8 +463,11 @@
                                 <td class="py-3 px-4 text-slate-900 font-extrabold text-center border-r border-slate-200 font-mono text-base sm:text-lg">
                                     {{ $gr['target'] }} <span class="text-xs sm:text-sm text-slate-500 font-medium">Orang</span>
                                 </td>
+                                <td class="py-3 px-4 {{ $gr['actText'] }} font-black text-center border-r border-slate-200 font-mono text-base sm:text-lg">
+                                    {{ $gr['all'] }} <span class="text-xs sm:text-sm {{ $gr['subText'] }} font-medium">Orang</span>
+                                </td>
                                 <td class="py-3 px-4 {{ $gr['actText'] }} font-black text-center font-mono text-base sm:text-lg">
-                                    {{ $gr['actual'] }} <span class="text-xs sm:text-sm {{ $gr['subText'] }} font-medium">Orang</span>
+                                    {{ $gr['anda'] }} <span class="text-xs sm:text-sm {{ $gr['subText'] }} font-medium">Orang</span>
                                 </td>
                             </tr>
                             @endforeach
@@ -452,13 +475,16 @@
                         <tfoot class="bg-slate-100/90 font-bold border-t-2 border-slate-300 text-slate-900">
                             <tr>
                                 <td class="py-3.5 px-4 border-r border-slate-300 uppercase tracking-wider text-xs sm:text-sm font-black">
-                                    TOTAL PENILAIAN (FORM 07-006)
+                                    TOTAL PENILAIAN
                                 </td>
                                 <td class="py-3.5 px-4 text-center border-r border-slate-300 font-mono text-base sm:text-lg font-black text-slate-900">
                                     {{ $sumDivTargets }} <span class="text-xs sm:text-sm text-slate-500 font-semibold">Orang</span>
                                 </td>
+                                <td class="py-3.5 px-4 text-center border-r border-slate-300 font-mono text-base sm:text-lg font-black text-emerald-700">
+                                    {{ $sumActual }} <span class="text-xs sm:text-sm text-emerald-700/70 font-semibold">Orang</span>
+                                </td>
                                 <td class="py-3.5 px-4 text-center font-mono text-base sm:text-lg font-black text-[#92302e]">
-                                    {{ $sumActual }} <span class="text-xs sm:text-sm text-[#92302e]/70 font-semibold">Orang</span>
+                                    {{ $sumActualAnda }} <span class="text-xs sm:text-sm text-[#92302e]/70 font-semibold">Orang</span>
                                 </td>
                             </tr>
                         </tfoot>

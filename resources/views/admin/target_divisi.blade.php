@@ -2,14 +2,18 @@
 
 @section('content')
 <div class="space-y-6" x-data="{
-    targetS: {{ $globalTarget['S'] ?? 12 }},
-    targetA: {{ $globalTarget['A'] ?? 36 }},
-    targetB: {{ $globalTarget['B'] ?? 36 }},
-    targetC: {{ $globalTarget['C'] ?? 24 }},
-    targetK: {{ $globalTarget['K'] ?? 13 }},
+    targetS: {{ $globalTarget['S'] ?? 0 }},
+    targetAS: {{ $globalTarget['AS'] ?? 0 }},
+    targetA: {{ $globalTarget['A'] ?? 0 }},
+    targetBPlus: {{ $globalTarget['B+'] ?? 0 }},
+    targetB: {{ $globalTarget['B'] ?? 0 }},
+    targetC: {{ $globalTarget['C'] ?? 0 }},
+    targetK: {{ $globalTarget['K'] ?? 0 }},
     get totalTarget() {
         return (parseInt(this.targetS) || 0) + 
+               (parseInt(this.targetAS) || 0) + 
                (parseInt(this.targetA) || 0) + 
+               (parseInt(this.targetBPlus) || 0) + 
                (parseInt(this.targetB) || 0) + 
                (parseInt(this.targetC) || 0) + 
                (parseInt(this.targetK) || 0);
@@ -23,7 +27,7 @@
                 Target &amp; Kuota Penilaian Divisi
             </h1>
             <p class="text-xs text-red-100 font-medium mt-1 max-w-3xl leading-relaxed">
-                Atur target kuota grade (S, A, B, C, K) untuk seluruh karyawan pemakai <strong>Form 07-006</strong> di seluruh divisi dan tampil di dashboard Division Head.
+                Atur target kuota grade (S, AS, A, B+, B, C, K) untuk seluruh karyawan pemakai <strong>Form 07-006</strong> di seluruh divisi dan tampil di dashboard Division Head.
             </p>
         </div>
 
@@ -120,7 +124,7 @@
                     </span>
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Tentukan jumlah target kuota orang untuk masing-masing kategori nilai S, A, B, C, K bagi seluruh karyawan berpenilai Form 07-006.
+                    Tentukan jumlah target kuota orang untuk masing-masing kategori nilai S, AS, A, B+, B, C, K bagi seluruh karyawan berpenilai Form 07-006.
                 </p>
             </div>
             <div class="text-xs font-mono font-bold text-slate-600 bg-white px-2.5 py-1 rounded-none border border-slate-300">
@@ -171,6 +175,35 @@
                             </td>
                         </tr>
 
+                        <!-- Grade AS -->
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="py-2.5 px-4 font-bold border-r border-slate-200">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-none bg-indigo-100 text-indigo-900 border border-indigo-300 flex items-center justify-center font-black text-xs font-mono">
+                                        AS
+                                    </span>
+                                    <span class="font-bold text-slate-900">Grade AS</span>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-4 text-indigo-700 font-black text-center border-r border-slate-200 font-mono text-sm">
+                                {{ $totalRow ? (int)($totalRow->actual_as ?? 0) : 0 }} <span class="text-[10px] text-indigo-900/60 font-normal">Orang</span>
+                            </td>
+                            <td class="py-2.5 px-4 text-center border-r border-slate-200">
+                                <div class="inline-flex items-center gap-2">
+                                    <input type="number" 
+                                           name="target_as" 
+                                           min="0" 
+                                           x-model.number="targetAS"
+                                           class="w-24 px-3 py-1.5 text-center font-mono font-bold text-sm border border-slate-300 focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] rounded-none bg-slate-50 focus:bg-white"
+                                           required>
+                                    <span class="text-xs text-slate-500 font-medium">Orang</span>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
+                                ~10% (~{{ (int)round($totalKaryawan07006 * 0.10) }} Orang)
+                            </td>
+                        </tr>
+
                         <!-- Grade A -->
                         <tr class="hover:bg-slate-50 transition-colors">
                             <td class="py-2.5 px-4 font-bold border-r border-slate-200">
@@ -196,7 +229,36 @@
                                 </div>
                             </td>
                             <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
-                                ~30% (~{{ (int)round($totalKaryawan07006 * 0.30) }} Orang)
+                                ~25% (~{{ (int)round($totalKaryawan07006 * 0.25) }} Orang)
+                            </td>
+                        </tr>
+
+                        <!-- Grade B+ -->
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="py-2.5 px-4 font-bold border-r border-slate-200">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-7 h-7 rounded-none bg-teal-100 text-teal-900 border border-teal-300 flex items-center justify-center font-black text-xs font-mono">
+                                        B+
+                                    </span>
+                                    <span class="font-bold text-slate-900">Grade B+</span>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-4 text-teal-700 font-black text-center border-r border-slate-200 font-mono text-sm">
+                                {{ $totalRow ? (int)($totalRow->actual_bplus ?? 0) : 0 }} <span class="text-[10px] text-teal-900/60 font-normal">Orang</span>
+                            </td>
+                            <td class="py-2.5 px-4 text-center border-r border-slate-200">
+                                <div class="inline-flex items-center gap-2">
+                                    <input type="number" 
+                                           name="target_bplus" 
+                                           min="0" 
+                                           x-model.number="targetBPlus"
+                                           class="w-24 px-3 py-1.5 text-center font-mono font-bold text-sm border border-slate-300 focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] rounded-none bg-slate-50 focus:bg-white"
+                                           required>
+                                    <span class="text-xs text-slate-500 font-medium">Orang</span>
+                                </div>
+                            </td>
+                            <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
+                                ~15% (~{{ (int)round($totalKaryawan07006 * 0.15) }} Orang)
                             </td>
                         </tr>
 
@@ -225,7 +287,7 @@
                                 </div>
                             </td>
                             <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
-                                ~30% (~{{ (int)round($totalKaryawan07006 * 0.30) }} Orang)
+                                ~20% (~{{ (int)round($totalKaryawan07006 * 0.20) }} Orang)
                             </td>
                         </tr>
 
@@ -254,7 +316,7 @@
                                 </div>
                             </td>
                             <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
-                                ~20% (~{{ (int)round($totalKaryawan07006 * 0.20) }} Orang)
+                                ~15% (~{{ (int)round($totalKaryawan07006 * 0.15) }} Orang)
                             </td>
                         </tr>
 
@@ -283,7 +345,7 @@
                                 </div>
                             </td>
                             <td class="py-2.5 px-4 text-center text-slate-500 text-[11px] font-mono">
-                                Sisa Kuota (~{{ max(0, $totalKaryawan07006 - (int)round($totalKaryawan07006 * 0.90)) }} Orang)
+                                Sisa Kuota ({{ max(0, $totalKaryawan07006 - ((int)round($totalKaryawan07006 * 0.10) + (int)round($totalKaryawan07006 * 0.10) + (int)round($totalKaryawan07006 * 0.25) + (int)round($totalKaryawan07006 * 0.15) + (int)round($totalKaryawan07006 * 0.20) + (int)round($totalKaryawan07006 * 0.15))) }} Orang)
                             </td>
                         </tr>
                     </tbody>
@@ -332,7 +394,7 @@
                     </span>
                 </h3>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Rincian nilai aktual (S, A, B, C, K) dari tiap divisi yang tampil di dashboard Division Head.
+                    Rincian nilai aktual (S, AS, A, B+, B, C, K) dari tiap divisi yang tampil di dashboard Division Head.
                 </p>
             </div>
         </div>
@@ -346,7 +408,9 @@
                             <th class="py-3 px-4 border-r border-slate-300">Nama Divisi</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300">Populasi 07-006</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-purple-800 bg-purple-50/50">Grade S</th>
+                            <th class="py-3 px-3 text-center border-r border-slate-300 text-indigo-800 bg-indigo-50/50">Grade AS</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-emerald-800 bg-emerald-50/50">Grade A</th>
+                            <th class="py-3 px-3 text-center border-r border-slate-300 text-teal-800 bg-teal-50/50">Grade B+</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-blue-800 bg-blue-50/50">Grade B</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-amber-800 bg-amber-50/50">Grade C</th>
                             <th class="py-3 px-3 text-center border-r border-slate-300 text-rose-800 bg-rose-50/50">Grade K</th>
@@ -376,8 +440,14 @@
                                 <td class="py-3 px-3 text-center border-r border-slate-200 font-mono {{ (int)$row->actual_s > 0 ? 'font-black text-purple-700 bg-purple-50/30' : 'text-slate-400' }}">
                                     {{ (int)$row->actual_s }}
                                 </td>
+                                <td class="py-3 px-3 text-center border-r border-slate-200 font-mono {{ (int)($row->actual_as ?? 0) > 0 ? 'font-black text-indigo-700 bg-indigo-50/30' : 'text-slate-400' }}">
+                                    {{ (int)($row->actual_as ?? 0) }}
+                                </td>
                                 <td class="py-3 px-3 text-center border-r border-slate-200 font-mono {{ (int)$row->actual_a > 0 ? 'font-black text-emerald-700 bg-emerald-50/30' : 'text-slate-400' }}">
                                     {{ (int)$row->actual_a }}
+                                </td>
+                                <td class="py-3 px-3 text-center border-r border-slate-200 font-mono {{ (int)($row->actual_bplus ?? 0) > 0 ? 'font-black text-teal-700 bg-teal-50/30' : 'text-slate-400' }}">
+                                    {{ (int)($row->actual_bplus ?? 0) }}
                                 </td>
                                 <td class="py-3 px-3 text-center border-r border-slate-200 font-mono {{ (int)$row->actual_b > 0 ? 'font-black text-blue-700 bg-blue-50/30' : 'text-slate-400' }}">
                                     {{ (int)$row->actual_b }}
@@ -405,7 +475,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="11" class="py-8 text-center text-slate-500 font-medium text-xs">
+                                <td colspan="13" class="py-8 text-center text-slate-500 font-medium text-xs">
                                     Tidak ada data divisi yang ditemukan untuk Form 07-006.
                                 </td>
                             </tr>
@@ -415,7 +485,9 @@
                         @php
                             $sumPop = $dbDivRows->sum('total_karyawan_07006');
                             $sumS = $dbDivRows->sum('actual_s');
+                            $sumAS = $dbDivRows->sum('actual_as');
                             $sumA = $dbDivRows->sum('actual_a');
+                            $sumBPlus = $dbDivRows->sum('actual_bplus');
                             $sumB = $dbDivRows->sum('actual_b');
                             $sumC = $dbDivRows->sum('actual_c');
                             $sumK = $dbDivRows->sum('actual_k');
@@ -433,8 +505,14 @@
                             <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-purple-900 bg-purple-100/50">
                                 {{ $sumS }}
                             </td>
+                            <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-indigo-900 bg-indigo-100/50">
+                                {{ $sumAS }}
+                            </td>
                             <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-emerald-900 bg-emerald-100/50">
                                 {{ $sumA }}
+                            </td>
+                            <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-teal-900 bg-teal-100/50">
+                                {{ $sumBPlus }}
                             </td>
                             <td class="py-3.5 px-3 text-center border-r border-slate-300 font-mono text-sm text-blue-900 bg-blue-100/50">
                                 {{ $sumB }}

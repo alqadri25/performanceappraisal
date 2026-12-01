@@ -2215,6 +2215,15 @@ class GoogleSyncService
         $savedDivTargetRaw = DB::table('pengaturan')->where('key', 'target_kuota_divisi_07006')->value('value');
         $savedDivTarget = $savedDivTargetRaw ? json_decode($savedDivTargetRaw, true) : null;
 
+        if (Schema::hasTable('targetdivision') && !Schema::hasColumn('targetdivision', 'target_as')) {
+            Schema::table('targetdivision', function ($table) {
+                $table->integer('target_as')->default(0)->after('target_s');
+                $table->integer('target_bplus')->default(0)->after('target_a');
+                $table->integer('actual_as')->default(0)->after('actual_s');
+                $table->integer('actual_bplus')->default(0)->after('actual_a');
+            });
+        }
+
         // Group Form 07-006 by Division
         $divStats = [];
         $all07006 = [];
@@ -2235,27 +2244,35 @@ class GoogleSyncService
             if (!isset($divStats[$div])) {
                 $divStats[$div] = [
                     'total' => 0,
-                    'S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0,
+                    'S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0,
                     'sudah_dinilai' => 0
                 ];
             }
             $divStats[$div]['total']++;
             $all07006[] = $k;
 
-            $docId = $doc['id'] ?? null;
-            $score = 0;
-            $grade = '-';
+            // Hanya dihitung sebagai realisasi jika sudah difinalisasi Division Head (status === 'selesai')
+            if (!$doc || strtolower(trim((string)($doc['status'] ?? ''))) !== 'selesai') {
+                continue;
+            }
 
-            if ($doc && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
-                $score = (float)$doc['total_nilai'];
-                $grade = $doc['docking_final'] ?? ($doc['grade_original'] ?? $calcService->scoreToGrade($score));
+            $docId = $doc['id'] ?? null;
+            $grade = '-';
+            $dockingFinal = trim((string)($doc['docking_final'] ?? ''));
+            $gradeOrig = trim((string)($doc['grade_original'] ?? ''));
+
+            if ($dockingFinal !== '' && $dockingFinal !== '-') {
+                $grade = $dockingFinal;
+            } elseif (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
+                $grade = $calcService->scoreToGrade((float)$doc['total_nilai']);
+            } elseif ($gradeOrig !== '' && $gradeOrig !== '-') {
+                $grade = $gradeOrig;
             } elseif ($docId && isset($nilaiGrouped[$docId])) {
                 foreach (['div_head', 'dept_head', 'section_head', 'foreman'] as $lvl) {
                     if (!empty($nilaiGrouped[$docId][$lvl])) {
                         $calc = $calcService->calculate($kf, $nilaiGrouped[$docId][$lvl]);
                         if ($calc['grand_total'] > 0) {
-                            $score = $calc['grand_total'];
-                            $grade = $calcService->scoreToGrade($score);
+                            $grade = $calcService->scoreToGrade($calc['grand_total']);
                             break;
                         }
                     }
@@ -2263,7 +2280,7 @@ class GoogleSyncService
             }
 
             $gradeUpper = strtoupper(trim((string)$grade));
-            if (in_array($gradeUpper, ['S', 'A', 'B', 'C', 'K'])) {
+            if (in_array($gradeUpper, ['S', 'AS', 'A', 'B+', 'B', 'C', 'K'], true)) {
                 $divStats[$div][$gradeUpper]++;
                 $divStats[$div]['sudah_dinilai']++;
             }
@@ -2272,40 +2289,59 @@ class GoogleSyncService
         ksort($divStats);
 
         $totCompany07006 = count($all07006);
-        $globalTargetS = $savedDivTarget['S'] ?? max(0, (int)round($totCompany07006 * 0.10));
-        $globalTargetA = $savedDivTarget['A'] ?? max(0, (int)round($totCompany07006 * 0.30));
-        $globalTargetB = $savedDivTarget['B'] ?? max(0, (int)round($totCompany07006 * 0.30));
-        $globalTargetC = $savedDivTarget['C'] ?? max(0, (int)round($totCompany07006 * 0.20));
-        $globalTargetK = $savedDivTarget['K'] ?? max(0, $totCompany07006 - ($globalTargetS + $globalTargetA + $globalTargetB + $globalTargetC));
-        $globalTotalTarget = $globalTargetS + $globalTargetA + $globalTargetB + $globalTargetC + $globalTargetK;
+        $hasSavedTarget = is_array($savedDivTarget) && (isset($savedDivTarget['S']) || isset($savedDivTarget['A']));
+        if ($hasSavedTarget) {
+            $globalTargetS = (int)($savedDivTarget['S'] ?? 0);
+            $globalTargetAS = (int)($savedDivTarget['AS'] ?? 0);
+            $globalTargetA = (int)($savedDivTarget['A'] ?? 0);
+            $globalTargetBPlus = (int)($savedDivTarget['B+'] ?? 0);
+            $globalTargetB = (int)($savedDivTarget['B'] ?? 0);
+            $globalTargetC = (int)($savedDivTarget['C'] ?? 0);
+            $globalTargetK = (int)($savedDivTarget['K'] ?? 0);
+        } else {
+            $globalTargetS = max(0, (int)round($totCompany07006 * 0.10));
+            $globalTargetAS = max(0, (int)round($totCompany07006 * 0.10));
+            $globalTargetA = max(0, (int)round($totCompany07006 * 0.25));
+            $globalTargetBPlus = max(0, (int)round($totCompany07006 * 0.15));
+            $globalTargetB = max(0, (int)round($totCompany07006 * 0.20));
+            $globalTargetC = max(0, (int)round($totCompany07006 * 0.15));
+            $globalTargetK = max(0, $totCompany07006 - ($globalTargetS + $globalTargetAS + $globalTargetA + $globalTargetBPlus + $globalTargetB + $globalTargetC));
+        }
+        $globalTotalTarget = $globalTargetS + $globalTargetAS + $globalTargetA + $globalTargetBPlus + $globalTargetB + $globalTargetC + $globalTargetK;
 
         $rows = [];
         $no = 1;
         $nowStr = date('d-m-Y H:i:s');
-        $sumActualS = 0; $sumActualA = 0; $sumActualB = 0; $sumActualC = 0; $sumActualK = 0; $sumActualTotal = 0;
+        $sumActualS = 0; $sumActualAS = 0; $sumActualA = 0; $sumActualBPlus = 0; $sumActualB = 0; $sumActualC = 0; $sumActualK = 0; $sumActualTotal = 0;
 
         foreach ($divStats as $divName => $st) {
             $divTot = $st['total'];
             $pctDiv = $totCompany07006 > 0 ? ($divTot / $totCompany07006) : 0;
             // Proportional division target guide based on global targets
             $dT_S = (int)round($globalTargetS * $pctDiv);
+            $dT_AS = (int)round($globalTargetAS * $pctDiv);
             $dT_A = (int)round($globalTargetA * $pctDiv);
+            $dT_BPlus = (int)round($globalTargetBPlus * $pctDiv);
             $dT_B = (int)round($globalTargetB * $pctDiv);
             $dT_C = (int)round($globalTargetC * $pctDiv);
-            $dT_K = max(0, $divTot - ($dT_S + $dT_A + $dT_B + $dT_C));
-            $dTotTarget = $dT_S + $dT_A + $dT_B + $dT_C + $dT_K;
+            $dT_K = max(0, $divTot - ($dT_S + $dT_AS + $dT_A + $dT_BPlus + $dT_B + $dT_C));
+            $dTotTarget = $dT_S + $dT_AS + $dT_A + $dT_BPlus + $dT_B + $dT_C + $dT_K;
 
             $rows[] = [
                 'No' => $no++,
                 'Division' => $divName,
                 'Target_S' => $dT_S,
+                'Target_AS' => $dT_AS,
                 'Target_A' => $dT_A,
+                'Target_BPlus' => $dT_BPlus,
                 'Target_B' => $dT_B,
                 'Target_C' => $dT_C,
                 'Target_K' => $dT_K,
                 'Total_Target' => $dTotTarget,
                 'Actual_S' => $st['S'],
+                'Actual_AS' => $st['AS'],
                 'Actual_A' => $st['A'],
+                'Actual_BPlus' => $st['B+'],
                 'Actual_B' => $st['B'],
                 'Actual_C' => $st['C'],
                 'Actual_K' => $st['K'],
@@ -2315,7 +2351,9 @@ class GoogleSyncService
             ];
 
             $sumActualS += $st['S'];
+            $sumActualAS += $st['AS'];
             $sumActualA += $st['A'];
+            $sumActualBPlus += $st['B+'];
             $sumActualB += $st['B'];
             $sumActualC += $st['C'];
             $sumActualK += $st['K'];
@@ -2327,13 +2365,17 @@ class GoogleSyncService
                     ['divisi' => $divName],
                     [
                         'target_s' => $dT_S,
+                        'target_as' => $dT_AS,
                         'target_a' => $dT_A,
+                        'target_bplus' => $dT_BPlus,
                         'target_b' => $dT_B,
                         'target_c' => $dT_C,
                         'target_k' => $dT_K,
                         'total_target' => $dTotTarget,
                         'actual_s' => $st['S'],
+                        'actual_as' => $st['AS'],
                         'actual_a' => $st['A'],
+                        'actual_bplus' => $st['B+'],
                         'actual_b' => $st['B'],
                         'actual_c' => $st['C'],
                         'actual_k' => $st['K'],
@@ -2360,13 +2402,17 @@ class GoogleSyncService
             'No' => 'TOTAL',
             'Division' => 'TOTAL (SEMUA DIVISI)',
             'Target_S' => $globalTargetS,
+            'Target_AS' => $globalTargetAS,
             'Target_A' => $globalTargetA,
+            'Target_BPlus' => $globalTargetBPlus,
             'Target_B' => $globalTargetB,
             'Target_C' => $globalTargetC,
             'Target_K' => $globalTargetK,
             'Total_Target' => $globalTotalTarget,
             'Actual_S' => $sumActualS,
+            'Actual_AS' => $sumActualAS,
             'Actual_A' => $sumActualA,
+            'Actual_BPlus' => $sumActualBPlus,
             'Actual_B' => $sumActualB,
             'Actual_C' => $sumActualC,
             'Actual_K' => $sumActualK,
@@ -2381,13 +2427,17 @@ class GoogleSyncService
                 ['divisi' => 'TOTAL'],
                 [
                     'target_s' => $globalTargetS,
+                    'target_as' => $globalTargetAS,
                     'target_a' => $globalTargetA,
+                    'target_bplus' => $globalTargetBPlus,
                     'target_b' => $globalTargetB,
                     'target_c' => $globalTargetC,
                     'target_k' => $globalTargetK,
                     'total_target' => $globalTotalTarget,
                     'actual_s' => $sumActualS,
+                    'actual_as' => $sumActualAS,
                     'actual_a' => $sumActualA,
+                    'actual_bplus' => $sumActualBPlus,
                     'actual_b' => $sumActualB,
                     'actual_c' => $sumActualC,
                     'actual_k' => $sumActualK,

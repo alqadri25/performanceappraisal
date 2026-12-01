@@ -88,7 +88,7 @@ var CONFIG_TABLES = {
     'No', 'Division', 'Department', 'Target_Kuota', 'Sudah_Dinilai', 'Belum_Dinilai', 'Realisasi_Persen', 'Target_S', 'Target_A', 'Target_B', 'Target_C', 'Target_K', 'Status', 'Terakhir_Update'
   ],
   'TARGETDIVISION': [
-    'No', 'Division', 'Target_S', 'Target_A', 'Target_B', 'Target_C', 'Target_K', 'Total_Target', 'Actual_S', 'Actual_A', 'Actual_B', 'Actual_C', 'Actual_K', 'Total_Actual', 'Total_Karyawan_07006', 'Terakhir_Update'
+    'No', 'Division', 'Target_S', 'Target_AS', 'Target_A', 'Target_BPlus', 'Target_B', 'Target_C', 'Target_K', 'Total_Target', 'Actual_S', 'Actual_AS', 'Actual_A', 'Actual_BPlus', 'Actual_B', 'Actual_C', 'Actual_K', 'Total_Actual', 'Total_Karyawan_07006', 'Terakhir_Update'
   ],
   'users': [
     'id', 'nrp', 'nama', 'email', 'password', 'role', 'divisi', 'departemen', 'aktif', 'barcodettd', 'signature_path_link', 'created_at'
@@ -169,8 +169,8 @@ var COLUMN_FORMATS = {
     alignCenter: [1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
   },
   'TARGETDIVISION': {
-    widths: { 1: 50, 2: 220, 3: 85, 4: 85, 5: 85, 6: 85, 7: 85, 8: 100, 9: 85, 10: 85, 11: 85, 12: 85, 13: 85, 14: 100, 15: 140, 16: 160 },
-    alignCenter: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    widths: { 1: 50, 2: 220, 3: 85, 4: 85, 5: 85, 6: 95, 7: 85, 8: 85, 9: 85, 10: 100, 11: 85, 12: 85, 13: 85, 14: 95, 15: 85, 16: 85, 17: 85, 18: 100, 19: 140, 20: 160 },
+    alignCenter: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
   },
   'kuota_departemen': {
     widths: { 1: 60, 2: 220, 3: 110, 4: 110, 5: 110, 6: 110, 7: 110 },

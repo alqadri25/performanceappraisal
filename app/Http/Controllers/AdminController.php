@@ -2794,22 +2794,39 @@ class AdminController extends Controller
 
         if ($totalKaryawan07006 === 0) {
             $targetS = 0;
+            $targetAS = 0;
             $targetA = 0;
+            $targetBPlus = 0;
             $targetB = 0;
             $targetC = 0;
             $targetK = 0;
         } else {
-            $targetS = $savedDivTarget['S'] ?? max(0, (int)round($totalKaryawan07006 * 0.10));
-            $targetA = $savedDivTarget['A'] ?? max(0, (int)round($totalKaryawan07006 * 0.30));
-            $targetB = $savedDivTarget['B'] ?? max(0, (int)round($totalKaryawan07006 * 0.30));
-            $targetC = $savedDivTarget['C'] ?? max(0, (int)round($totalKaryawan07006 * 0.20));
-            $targetK = $savedDivTarget['K'] ?? max(0, $totalKaryawan07006 - ($targetS + $targetA + $targetB + $targetC));
+            $hasSavedTarget = is_array($savedDivTarget) && (isset($savedDivTarget['S']) || isset($savedDivTarget['A']));
+            if ($hasSavedTarget) {
+                $targetS = (int)($savedDivTarget['S'] ?? 0);
+                $targetAS = (int)($savedDivTarget['AS'] ?? 0);
+                $targetA = (int)($savedDivTarget['A'] ?? 0);
+                $targetBPlus = (int)($savedDivTarget['B+'] ?? 0);
+                $targetB = (int)($savedDivTarget['B'] ?? 0);
+                $targetC = (int)($savedDivTarget['C'] ?? 0);
+                $targetK = (int)($savedDivTarget['K'] ?? 0);
+            } else {
+                $targetS = max(0, (int)round($totalKaryawan07006 * 0.10));
+                $targetAS = max(0, (int)round($totalKaryawan07006 * 0.10));
+                $targetA = max(0, (int)round($totalKaryawan07006 * 0.25));
+                $targetBPlus = max(0, (int)round($totalKaryawan07006 * 0.15));
+                $targetB = max(0, (int)round($totalKaryawan07006 * 0.20));
+                $targetC = max(0, (int)round($totalKaryawan07006 * 0.15));
+                $targetK = max(0, $totalKaryawan07006 - ($targetS + $targetAS + $targetA + $targetBPlus + $targetB + $targetC));
+            }
         }
-        $totalTarget = $targetS + $targetA + $targetB + $targetC + $targetK;
+        $totalTarget = $targetS + $targetAS + $targetA + $targetBPlus + $targetB + $targetC + $targetK;
 
         $globalTarget = [
             'S' => $targetS,
+            'AS' => $targetAS,
             'A' => $targetA,
+            'B+' => $targetBPlus,
             'B' => $targetB,
             'C' => $targetC,
             'K' => $targetK,
@@ -2856,15 +2873,19 @@ class AdminController extends Controller
         }
 
         $s = max(0, (int)$request->input('target_s', 0));
+        $as = max(0, (int)$request->input('target_as', 0));
         $a = max(0, (int)$request->input('target_a', 0));
+        $bplus = max(0, (int)$request->input('target_bplus', 0));
         $b = max(0, (int)$request->input('target_b', 0));
         $c = max(0, (int)$request->input('target_c', 0));
         $k = max(0, (int)$request->input('target_k', 0));
-        $total = $s + $a + $b + $c + $k;
+        $total = $s + $as + $a + $bplus + $b + $c + $k;
 
         $targetPayload = json_encode([
             'S' => $s,
+            'AS' => $as,
             'A' => $a,
+            'B+' => $bplus,
             'B' => $b,
             'C' => $c,
             'K' => $k,
@@ -2888,7 +2909,7 @@ class AdminController extends Controller
             'user_id' => $user->id,
             'aksi' => 'update_target_divisi',
             'dokumen_id' => null,
-            'detail' => "Admin {$user->nama} memperbarui Target Divisi Form 07-006: S={$s}, A={$a}, B={$b}, C={$c}, K={$k} (Total: {$total})",
+            'detail' => "Admin {$user->nama} memperbarui Target Divisi Form 07-006: S={$s}, AS={$as}, A={$a}, B+={$bplus}, B={$b}, C={$c}, K={$k} (Total: {$total})",
         ]);
 
         $this->repository->clearCache();
@@ -2896,7 +2917,7 @@ class AdminController extends Controller
         $redirectRoute = request()->is('superadmin*') ? 'superadmin.targetDivisi' : 'admin.targetDivisi';
         return redirect()->route($redirectRoute)->with(
             'success',
-            "Target Kuota Divisi Form 07-006 berhasil disimpan (S: {$s}, A: {$a}, B: {$b}, C: {$c}, K: {$k} — Total: {$total} Orang) dan disinkronkan ke sheet TARGETDIVISION."
+            "Target Kuota Divisi Form 07-006 berhasil disimpan (S: {$s}, AS: {$as}, A: {$a}, B+: {$bplus}, B: {$b}, C: {$c}, K: {$k} — Total: {$total} Orang) dan disinkronkan ke sheet TARGETDIVISION."
         );
     }
 

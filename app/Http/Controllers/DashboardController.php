@@ -1467,8 +1467,10 @@ class DashboardController extends Controller
             'selesai' => 0,
         ];
         $divSubordinateRows = [];
-        $divActualGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $divActualGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $divActualGradeTotal = 0;
+        $divActualAndaGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $divActualAndaTotal = 0;
 
         $selfKaryawan = null;
         $selfDoc = null;
@@ -1946,32 +1948,46 @@ class DashboardController extends Controller
                 ];
             }
 
-            // Aggregate actual grade distribution for Form 07-006 across all divisions combined
+            // Aggregate actual grade distribution across all divisions (only finalized by Division Head)
             $allForm07006 = [];
-            $divActualGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+            $seen07006Nrps = [];
+            $divActualGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+            $divActualAndaGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
             foreach ($allKaryawan as $k) {
-                $nrp = (string)($k['nrp'] ?? '');
+                $nrp = trim((string)($k['nrp'] ?? ''));
+                if ($nrp === '' || isset($seen07006Nrps[$nrp])) {
+                    continue;
+                }
                 $doc = $docsByNrp[$nrp] ?? null;
                 $kf = strtoupper(trim((string)($doc['kode_form'] ?? PenilaianController::determineKodeForm($k))));
                 if (!str_starts_with($kf, '07-006')) {
                     continue;
                 }
+                $seen07006Nrps[$nrp] = true;
                 $allForm07006[] = $k;
 
-                $docId = $doc['id'] ?? null;
-                $score = 0;
-                $grade = '-';
+                // Belum boleh dihitung sebelum Division Head melakukan finalisasi (status === 'selesai')
+                if (!$doc || strtolower(trim((string)($doc['status'] ?? ''))) !== 'selesai') {
+                    continue;
+                }
 
-                if ($doc && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
-                    $score = (float)$doc['total_nilai'];
-                    $grade = $doc['docking_final'] ?? ($doc['grade_original'] ?? $this->calcService->scoreToGrade($score));
+                $docId = $doc['id'] ?? null;
+                $grade = '-';
+                $dockingFinal = trim((string)($doc['docking_final'] ?? ''));
+                $gradeOrig = trim((string)($doc['grade_original'] ?? ''));
+
+                if ($dockingFinal !== '' && $dockingFinal !== '-') {
+                    $grade = $dockingFinal;
+                } elseif (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
+                    $grade = $this->calcService->scoreToGrade((float)$doc['total_nilai']);
+                } elseif ($gradeOrig !== '' && $gradeOrig !== '-') {
+                    $grade = $gradeOrig;
                 } elseif ($docId && isset($nilaiGrouped[$docId])) {
                     foreach (['div_head', 'dept_head', 'section_head', 'foreman'] as $lvl) {
                         if (!empty($nilaiGrouped[$docId][$lvl])) {
                             $calc = $this->calcService->calculate($kf, $nilaiGrouped[$docId][$lvl]);
                             if ($calc['grand_total'] > 0) {
-                                $score = $calc['grand_total'];
-                                $grade = $this->calcService->scoreToGrade($score);
+                                $grade = $this->calcService->scoreToGrade($calc['grand_total']);
                                 break;
                             }
                         }
@@ -1981,41 +1997,50 @@ class DashboardController extends Controller
                 $gradeUpper = strtoupper(trim((string)$grade));
                 if (isset($divActualGradeCounts[$gradeUpper])) {
                     $divActualGradeCounts[$gradeUpper]++;
+                    $isFinalizedByCurrentDivHead = $user->matchesDivisionHeadScope($k)
+                        || (!empty($user->nrp) && strcasecmp((string)($doc['nrp_div_head'] ?? ''), (string)$user->nrp) === 0);
+                    if ($isFinalizedByCurrentDivHead) {
+                        $divActualAndaGradeCounts[$gradeUpper]++;
+                    }
                 }
             }
             $divActualGradeTotal = array_sum($divActualGradeCounts);
+            $divActualAndaTotal = array_sum($divActualAndaGradeCounts);
 
-            // Target counts aligned with all Form 07-006 employees company-wide (Read saved Admin target if present)
+            // Target counts aligned with all divisions (Read saved Admin target from pengaturan / targetdivision)
             $totAll07006 = count($allForm07006);
             $savedAdminDivTargetRaw = DB::table('pengaturan')->where('key', 'target_kuota_divisi_07006')->value('value');
             $savedAdminDivTarget = $savedAdminDivTargetRaw ? json_decode($savedAdminDivTargetRaw, true) : null;
 
-            if ($savedAdminDivTarget && isset($savedAdminDivTarget['S'])) {
+            if (is_array($savedAdminDivTarget) && (isset($savedAdminDivTarget['S']) || isset($savedAdminDivTarget['A']))) {
                 $divTargetCounts = [
                     'S' => (int)($savedAdminDivTarget['S'] ?? 0),
+                    'AS' => (int)($savedAdminDivTarget['AS'] ?? 0),
                     'A' => (int)($savedAdminDivTarget['A'] ?? 0),
+                    'B+' => (int)($savedAdminDivTarget['B+'] ?? 0),
                     'B' => (int)($savedAdminDivTarget['B'] ?? 0),
                     'C' => (int)($savedAdminDivTarget['C'] ?? 0),
                     'K' => (int)($savedAdminDivTarget['K'] ?? 0),
                 ];
                 $totalTargetDiv = array_sum($divTargetCounts);
             } else {
-                $pctS = (float)($targetPercentages['S'] ?? 10);
-                $pctA = (float)($targetPercentages['A'] ?? 30);
-                $pctB = (float)($targetPercentages['B'] ?? 30);
-                $pctC = (float)($targetPercentages['C'] ?? 20);
-
-                $targetS = max(0, (int)round($totAll07006 * ($pctS / 100)));
-                $targetA = max(0, (int)round($totAll07006 * ($pctA / 100)));
-                $targetB = max(0, (int)round($totAll07006 * ($pctB / 100)));
-                $targetC = max(0, (int)round($totAll07006 * ($pctC / 100)));
-                $targetK = max(0, $totAll07006 - ($targetS + $targetA + $targetB + $targetC));
-                if ($targetK < 0) {
-                    $targetK = 0;
-                    $targetB = max(0, $totAll07006 - ($targetS + $targetA + $targetC));
-                }
-                $divTargetCounts = ['S' => $targetS, 'A' => $targetA, 'B' => $targetB, 'C' => $targetC, 'K' => $targetK];
-                $totalTargetDiv = $totAll07006;
+                $targetS = max(0, (int)round($totAll07006 * 0.10));
+                $targetAS = max(0, (int)round($totAll07006 * 0.10));
+                $targetA = max(0, (int)round($totAll07006 * 0.25));
+                $targetBPlus = max(0, (int)round($totAll07006 * 0.15));
+                $targetB = max(0, (int)round($totAll07006 * 0.20));
+                $targetC = max(0, (int)round($totAll07006 * 0.15));
+                $targetK = max(0, $totAll07006 - ($targetS + $targetAS + $targetA + $targetBPlus + $targetB + $targetC));
+                $divTargetCounts = [
+                    'S' => $targetS,
+                    'AS' => $targetAS,
+                    'A' => $targetA,
+                    'B+' => $targetBPlus,
+                    'B' => $targetB,
+                    'C' => $targetC,
+                    'K' => $targetK,
+                ];
+                $totalTargetDiv = array_sum($divTargetCounts);
             }
 
             // Self evaluation metrics specifically for Division Head Penilaian Mandiri Card
@@ -2913,6 +2938,8 @@ class DashboardController extends Controller
             'divSubordinateRows',
             'divActualGradeCounts',
             'divActualGradeTotal',
+            'divActualAndaGradeCounts',
+            'divActualAndaTotal',
             'incomingDocsDivHead',
             'rekapDept',
             'selfKaryawan',
