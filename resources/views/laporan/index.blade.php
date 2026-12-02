@@ -1071,9 +1071,8 @@
                             <div class="inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <span class="whitespace-nowrap">{{ $row['nama'] }}</span>
                                 @php
-                                    $isSelf = (strcasecmp($row['nrp'] ?? '', $user->nrp ?? '') === 0 
-                                            || strcasecmp(trim($row['nama'] ?? ''), trim($user->nama ?? '')) === 0
-                                            || (!empty($row['nama']) && !empty($user->nama) && (stripos($user->nama, $row['nama']) !== false || stripos($row['nama'], $user->nama) !== false)));
+                                    $isSelf = (!empty($user->nrp) && strcasecmp(trim((string)($row['nrp'] ?? '')), trim((string)$user->nrp)) === 0)
+                                            || (empty($user->nrp) && !empty($row['nama']) && !empty($user->nama) && strcasecmp(trim((string)$row['nama']), trim((string)$user->nama)) === 0);
                                 @endphp
                                 @if($isSelf)
                                     <span class="px-1.5 py-0.5 text-[9.5px] font-extrabold bg-[#fbe8e8] text-[#92302e] border border-[#ce5d5b]/40 rounded-none inline-flex items-center shrink-0 whitespace-nowrap" title="Penilaian Mandiri (Self Appraisal) - Anda menilai diri sendiri">
