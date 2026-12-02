@@ -1504,7 +1504,7 @@ class GoogleSyncService
             }
         };
 
-        if (function_exists('defer')) {
+        if (!self::isServerless() && function_exists('defer')) {
             defer($run);
         } else {
             $run();
@@ -2767,9 +2767,10 @@ class GoogleSyncService
             return;
         }
         try {
-            // Fast local-first: when local database already has operational data,
-            // never block GET page loads/refreshes/logins with synchronous Google Apps Script HTTP calls.
-            if (Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
+            // Fast local-first on persistent servers; on serverless (ephemeral container SQLite),
+            // pull once per container boot/TTL so newer Google Sheets state is reconciled on refresh.
+            if (!self::isServerless()
+                && Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
                 && DB::table('karyawan')->exists() && DB::table('dokumen')->exists()) {
                 Cache::put('last_google_operational_sync', true, 300);
                 return;
@@ -2902,6 +2903,13 @@ class GoogleSyncService
                                 'created_at' => $d['created_at'] ?? now()->toDateTimeString(),
                                 'updated_at' => $d['updated_at'] ?? now()->toDateTimeString(),
                             ];
+
+                            $existingLocalDoc = DB::table('dokumen')->where('id', $id)->first();
+                            $localTs = ($existingLocalDoc && !empty($existingLocalDoc->updated_at)) ? strtotime((string)$existingLocalDoc->updated_at) : 0;
+                            $sheetTs = !empty($payload['updated_at']) ? strtotime((string)$payload['updated_at']) : 0;
+                            if ($existingLocalDoc && $localTs > 0 && $sheetTs > 0 && $localTs > ($sheetTs + 2)) {
+                                continue;
+                            }
 
                             DB::table('dokumen')->updateOrInsert(['id' => $id], $payload);
 
