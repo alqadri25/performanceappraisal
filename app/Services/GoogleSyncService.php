@@ -1889,9 +1889,12 @@ class GoogleSyncService
                 || in_array((string)$nrp, ['268', '1237']);
             $isDivHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DIV')
                 || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DIVISION HEAD');
-            $isDeptHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DH')
+            $isNonKasie = str_contains(strtoupper((string)($k->jabatan ?? '')), 'NON KASIE');
+            $isDeptHeadSelf = !$isNonKasie && (
+                (strtoupper(trim($kodeForm)) === '07-006-DH')
                 || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DEPARTMENT HEAD')
-                || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DEPT HEAD');
+                || str_contains(strtoupper((string)($k->jabatan ?? '')), 'DEPT HEAD')
+            );
             $isGol4Up = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']) || str_starts_with($kodeForm, '07-006');
             $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN');
 
@@ -1976,19 +1979,19 @@ class GoogleSyncService
             $scale = ($preferDocTotal && $calcTotal > 0 && abs($cleanTotalNilai - $calcTotal) > 0.02) ? ($cleanTotalNilai / $calcTotal) : 1.0;
 
             $hasilKerja = ($hasCalcScore && isset($activeCalc['groups']['hasil_kerja']))
-                ? number_format(round((float)$activeCalc['groups']['hasil_kerja']['weighted_score'] * $scale, 2), 2)
+                ? round((float)$activeCalc['groups']['hasil_kerja']['weighted_score'] * $scale, 2)
                 : '-';
             $prosesKerja = ($hasCalcScore && isset($activeCalc['groups']['proses_kerja']))
-                ? number_format(round((float)$activeCalc['groups']['proses_kerja']['weighted_score'] * $scale, 2), 2)
+                ? round((float)$activeCalc['groups']['proses_kerja']['weighted_score'] * $scale, 2)
                 : '-';
             $sikapKerja = ($hasCalcScore && isset($activeCalc['groups']['sikap_kerja']))
-                ? number_format(round((float)$activeCalc['groups']['sikap_kerja']['weighted_score'] * $scale, 2), 2)
+                ? round((float)$activeCalc['groups']['sikap_kerja']['weighted_score'] * $scale, 2)
                 : '-';
             $hasManMgt = $activeCalc && isset($activeCalc['groups']['man_management']);
             $manMgt = ($hasCalcScore && $hasManMgt)
-                ? number_format(round((float)$activeCalc['groups']['man_management']['weighted_score'] * $scale, 2), 2)
+                ? round((float)$activeCalc['groups']['man_management']['weighted_score'] * $scale, 2)
                 : '-';
-            $totalNilai = ($grandTotal > 0) ? number_format($grandTotal, 2) : '-';
+            $totalNilai = ($grandTotal > 0) ? round((float)$grandTotal, 2) : '-';
 
             $pkForeman = '-';
             if (!$isGol4Up && !$isSecretaryEmp) {

@@ -10367,7 +10367,9 @@ class PenilaianController extends Controller
                 $pkDept = $pkMandiri;
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
                 $dhSlotLevel = $isSectionHeadSelfForm
-                    ? (($docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? 'dept_head' : 'section_head')
+                    ? (($status === 'selesai' && empty($nilaiByDoc[$docId]['div_head']) && !empty($nilaiByDoc[$docId]['section_head']))
+                        ? 'section_head'
+                        : (($docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? 'dept_head' : 'section_head'))
                     : 'dept_head';
                 $dhScores = ($docId && isset($nilaiByDoc[$docId][$dhSlotLevel])) ? $nilaiByDoc[$docId][$dhSlotLevel] : [];
                 if (!empty($dhScores)) {
