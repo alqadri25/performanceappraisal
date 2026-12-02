@@ -1446,7 +1446,7 @@ class GoogleSyncService
 
         $dokDinilaiRow = null;
         if ($includeDokumenDinilaiRow && !empty($doc->nrp)) {
-            $ddRows = self::buildDokumenDinilaiRows(null);
+            $ddRows = self::buildDokumenDinilaiRows(null, (string)$doc->nrp);
             foreach ($ddRows as $dd) {
                 if (trim((string)($dd['NRP'] ?? '')) === trim((string)$doc->nrp)) {
                     $dokDinilaiRow = $dd;
@@ -1504,7 +1504,7 @@ class GoogleSyncService
             }
         };
 
-        if (!self::isServerless() && function_exists('defer')) {
+        if (function_exists('defer')) {
             defer($run);
         } else {
             $run();
@@ -1851,12 +1851,22 @@ class GoogleSyncService
      *
      * @param string|null $scope null (final/highest), 'foreman', 'section_head', 'department_head', 'division_head', 'secretary'
      */
-    public static function buildDokumenDinilaiRows(?string $scope = null): array
+    public static function buildDokumenDinilaiRows(?string $scope = null, ?string $onlyNrp = null): array
     {
         $calcService = new AppraisalCalculationService();
-        $karyawans = DB::table('karyawan')->get();
-        $documents = DB::table('dokumen')->get()->keyBy('nrp');
-        $allNilai = Schema::hasTable('nilai') ? DB::table('nilai')->get() : collect();
+        if ($onlyNrp !== null && trim($onlyNrp) !== '') {
+            $nrpTrim = trim($onlyNrp);
+            $karyawans = DB::table('karyawan')->where('nrp', $nrpTrim)->get();
+            $documents = DB::table('dokumen')->where('nrp', $nrpTrim)->get()->keyBy('nrp');
+            $docIds = $documents->pluck('id')->filter()->values()->toArray();
+            $allNilai = (Schema::hasTable('nilai') && !empty($docIds))
+                ? DB::table('nilai')->whereIn('dokumen_id', $docIds)->get()
+                : collect();
+        } else {
+            $karyawans = DB::table('karyawan')->get();
+            $documents = DB::table('dokumen')->get()->keyBy('nrp');
+            $allNilai = Schema::hasTable('nilai') ? DB::table('nilai')->get() : collect();
+        }
 
         $nilaiByDoc = [];
         foreach ($allNilai as $n) {

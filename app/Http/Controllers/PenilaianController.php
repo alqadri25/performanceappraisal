@@ -2112,7 +2112,10 @@ class PenilaianController extends Controller
                 ]
             );
             $selfKaryawan = (array)DB::table('karyawan')->where('nrp', $user->nrp)->first();
-            $allKaryawan = $this->repository->all('karyawan');
+            $dbAllKaryawan = DB::table('karyawan')->get();
+            $allKaryawan = $dbAllKaryawan->isNotEmpty()
+                ? $dbAllKaryawan->map(fn($r) => (array)$r)->toArray()
+                : $this->repository->all('karyawan');
         }
 
         $userKaryawan = DB::table('karyawan')->where('nrp', $user->nrp)->first();
@@ -5180,7 +5183,10 @@ class PenilaianController extends Controller
                 $dockingFinalVal = $gradeForCheck;
             }
 
-            $allKaryawan = $this->repository->all('karyawan');
+            $dbAllKaryawan = DB::table('karyawan')->get();
+            $allKaryawan = $dbAllKaryawan->isNotEmpty()
+                ? $dbAllKaryawan->map(fn($r) => (array)$r)->toArray()
+                : $this->repository->all('karyawan');
             $scopeSubordinates = array_values(array_filter(
                 self::scopeSubordinatesForQuotaEnforcer($user, $allKaryawan),
                 fn ($k) => !self::isQuotaExemptEmployee($k)
