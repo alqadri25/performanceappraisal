@@ -242,10 +242,6 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         try {
-            \Illuminate\Support\Facades\Cache::forget('last_google_operational_sync');
-        } catch (\Throwable $e) {}
-
-        try {
             Auth::logout();
         } catch (\Throwable $e) {}
 

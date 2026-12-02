@@ -1197,12 +1197,10 @@
 
       window.addEventListener('pageshow', function(e) {
         hideBriefNavLoader();
-        // Ensure browser back/forward on Master Karyawan / Manajemen Akun never shows stale cached DOM
-        if (e.persisted) {
-          var p = window.location.pathname.toLowerCase();
-          if (p.includes('/admin/karyawan') || p.includes('/superadmin/karyawan') || p.includes('/admin/manajemen-akun') || p.includes('/superadmin/users') || p.includes('/dashboard')) {
-            window.location.reload();
-          }
+        // Only reload from bfcache if a mutation (POST) actually occurred in this tab
+        if (e.persisted && sessionStorage.getItem('pa_dirty') === '1') {
+          sessionStorage.removeItem('pa_dirty');
+          window.location.reload();
         }
       });
 
@@ -1236,6 +1234,9 @@
         if (!form || form.hasAttribute('data-no-loader')) return;
         var method = (form.getAttribute('method') || 'GET').toUpperCase();
         if (method === 'GET' || method === 'POST') {
+          if (method === 'POST') {
+            try { sessionStorage.setItem('pa_dirty', '1'); } catch (err) {}
+          }
           showBriefNavLoader(method === 'POST' ? 'Menyimpan & memuat data...' : 'Memuat data...');
         }
       });

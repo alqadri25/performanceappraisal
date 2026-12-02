@@ -2752,10 +2752,17 @@ class GoogleSyncService
      */
     public static function syncOperationalIfStale(): void
     {
-        if (Cache::has('google_local_write_pending')) {
+        if (Cache::has('google_local_write_pending') || Cache::has('last_google_operational_sync')) {
             return;
         }
         try {
+            // Fast local-first: when local database already has operational data,
+            // never block GET page loads/refreshes/logins with synchronous Google Apps Script HTTP calls.
+            if (Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
+                && DB::table('karyawan')->exists() && DB::table('dokumen')->exists()) {
+                Cache::put('last_google_operational_sync', true, 300);
+                return;
+            }
             self::syncOperationalTablesFromGoogle(false);
         } catch (\Throwable $e) {
             Log::info('syncOperationalIfStale notice: ' . $e->getMessage());
