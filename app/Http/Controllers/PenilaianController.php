@@ -6419,6 +6419,21 @@ class PenilaianController extends Controller
 
         // Fetch Complete Signatures & prepare base64 images for DomPDF (guaranteed valid Data URIs)
         $ttdByLevel = $this->buildCompleteTtdByLevel($id, $dokumen, $karyawan, $calcForeman, $calcSectionHead, $calcDeptHead);
+        foreach ($ttdByLevel as $tLvl => &$tEntry) {
+            $imgUri = (string)($tEntry['ttd_base64'] ?? $tEntry['ttd_image'] ?? '');
+            if ($imgUri === '' || str_starts_with($imgUri, 'data:image/svg+xml')) {
+                $pngUri = \App\Models\User::generateBarcodePngDataUri(
+                    (string)($tEntry['signer_nrp'] ?? $tEntry['nrp'] ?? '-'),
+                    (string)($tEntry['signer_name'] ?? $tEntry['nama'] ?? 'PENILAI'),
+                    (string)($tEntry['signer_role'] ?? $tEntry['role'] ?? $tLvl)
+                );
+                if ($pngUri) {
+                    $tEntry['ttd_base64'] = $pngUri;
+                    $tEntry['ttd_image'] = $pngUri;
+                }
+            }
+        }
+        unset($tEntry);
 
         if ($user && isset($visibility)) {
             if (!$visibility['can_view_foreman']) {

@@ -136,6 +136,68 @@ class User extends Authenticatable
     }
 
     /**
+     * Generate a crisp PNG QR Code Data URI via BaconQrCode + GD for DomPDF compatibility.
+     */
+    public static function generateBarcodePngDataUri(string $nrp, string $nama, ?string $role = null): ?string
+    {
+        if (!extension_loaded('gd') || !class_exists(\BaconQrCode\Encoder\Encoder::class)) {
+            return null;
+        }
+
+        $cleanNrp = trim($nrp ?: '-');
+        $cleanNama = strtoupper(trim($nama ?: 'KARYAWAN MUSASHI'));
+        $cleanRole = strtoupper(trim($role ?: 'PENILAI'));
+
+        $payload = "PT MUSASHI AUTO PARTS INDONESIA\n"
+            . "PERFORMANCEAPPRAISAL DIGITAL SIGNATURE\n"
+            . "NRP: {$cleanNrp}\n"
+            . "NAMA: {$cleanNama}\n"
+            . "ROLE: {$cleanRole}\n"
+            . "STATUS: VERIFIED";
+
+        try {
+            $qrCode = \BaconQrCode\Encoder\Encoder::encode(
+                $payload,
+                \BaconQrCode\Common\ErrorCorrectionLevel::M()
+            );
+            $matrix = $qrCode->getMatrix();
+            $width = $matrix->getWidth();
+            $height = $matrix->getHeight();
+            $margin = 2;
+            $scale = 4;
+            $imgW = ($width + $margin * 2) * $scale;
+            $imgH = ($height + $margin * 2) * $scale;
+
+            $im = imagecreatetruecolor($imgW, $imgH);
+            if (!$im) {
+                return null;
+            }
+            $white = imagecolorallocate($im, 255, 255, 255);
+            $black = imagecolorallocate($im, 0, 0, 0);
+            imagefilledrectangle($im, 0, 0, $imgW - 1, $imgH - 1, $white);
+
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    if ($matrix->get($x, $y) === 1) {
+                        $px = ($x + $margin) * $scale;
+                        $py = ($y + $margin) * $scale;
+                        imagefilledrectangle($im, $px, $py, $px + $scale - 1, $py + $scale - 1, $black);
+                    }
+                }
+            }
+
+            ob_start();
+            imagepng($im);
+            $pngData = ob_get_clean();
+            imagedestroy($im);
+
+            return $pngData ? ('data:image/png;base64,' . base64_encode($pngData)) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * Get the Barcode / QR Code TTD Data URI for this user.
      * Takes from sheet 'users' columns (barcodettd / ttdbarcode) or generates automatically.
      */
