@@ -1920,9 +1920,13 @@ class GoogleSyncService
                 if ($isDeptMandiri) {
                     $activeCalc = $calcForeman;
                 } elseif ($kodeForm === '07-006-SH') {
-                    $activeCalc = $passedDept
-                        ? ($calcDept ?: ($calcSect ?: $calcForeman))
-                        : ($calcForeman ?: $calcSect);
+                    if ($status === 'selesai' && !$calcDiv && $calcSect) {
+                        $activeCalc = $calcSect;
+                    } else {
+                        $activeCalc = $passedDept
+                            ? ($calcDept ?: ($calcSect ?: $calcForeman))
+                            : ($calcForeman ?: $calcSect);
+                    }
                 } else {
                     $activeCalc = $passedDept
                         ? ($calcDept ?: ($calcSect ?: $calcForeman))
@@ -1995,9 +1999,10 @@ class GoogleSyncService
                 }
             }
 
+            $isNonKasie = str_contains(strtoupper((string)($k->jabatan ?? '')), 'NON KASIE');
             // NILAI PK MANDIRI (Khusus Form 07-006 SH/DH/DIV atau Secretary yang melakukan evaluasi mandiri)
             $pkMandiri = '-';
-            if (($isGol4Up && !$isKaryawan07006) || $isSecretaryEmp) {
+            if (($isGol4Up && !$isKaryawan07006 && !$isNonKasie) || $isSecretaryEmp) {
                 if ($calcForeman && ($calcForeman['grand_total'] ?? 0) > 0) {
                     $pkMandiri = $calcService->scoreToGrade($calcForeman['grand_total']);
                 } elseif ($isDinilai) {
@@ -2008,18 +2013,15 @@ class GoogleSyncService
             $pkSect = '-';
             if ($isSecretaryEmp || $isDivHeadSelf || $isDeptHeadSelf) {
                 $pkSect = '-';
-            } elseif ($isKaryawan07006) {
+            } elseif ($isKaryawan07006 || $isNonKasie) {
                 if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {
                     $pkSect = $calcService->scoreToGrade($calcSect['grand_total']);
                 } elseif ($isDinilai) {
                     $pkSect = $doc->grade_original ?? '-';
                 }
             } elseif ($isGol4Up) {
-                if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {
-                    $pkSect = $calcService->scoreToGrade($calcSect['grand_total']);
-                } elseif ($isDinilai) {
-                    $pkSect = ($pkMandiri !== '-') ? $pkMandiri : ($doc->grade_original ?? '-');
-                }
+                // On 07-006-SH, Section Head score is Mandiri
+                $pkSect = ($pkMandiri !== '-') ? $pkMandiri : ($doc->grade_original ?? '-');
             } else {
                 if ($calcSect && ($calcSect['grand_total'] ?? 0) > 0) {
                     $pkSect = $calcService->scoreToGrade($calcSect['grand_total']);
@@ -2031,28 +2033,54 @@ class GoogleSyncService
             $pkDept = '-';
             if ($isSecretaryEmp || $isDivHeadSelf) {
                 $pkDept = '-';
+            } elseif ($isDeptHeadSelf) {
+                $pkDept = $pkMandiri;
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $deptScoreCalc = ($kodeForm === '07-006-SH')
-                    ? $calcSect
-                    : ($isDeptHeadSelf ? $calcForeman : $calcDept);
-                if (!empty($doc->docking_dept)) {
+                if ($kodeForm === '07-006-SH') {
+                    $deptScoreCalc = ($status === 'selesai' && !$calcDiv && $calcSect)
+                        ? $calcSect
+                        : ($calcDept ?: $calcSect);
+                } else {
+                    $deptScoreCalc = $calcDept;
+                }
+                if (!empty($doc->docking_dept) && $doc->docking_dept !== '-') {
                     $pkDept = $doc->docking_dept;
                 } elseif ($deptScoreCalc && ($deptScoreCalc['grand_total'] ?? 0) > 0) {
                     $pkDept = $calcService->scoreToGrade($deptScoreCalc['grand_total']);
                 } elseif ($status === 'selesai') {
-                    $pkDept = $doc->docking_final ?? ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : $pkForeman));
+                    $pkDept = (!empty($doc->docking_final) && $doc->docking_final !== '-')
+                        ? $doc->docking_final
+                        : ($pkSect !== '-' ? $pkSect : ($pkMandiri !== '-' ? $pkMandiri : $pkForeman));
                 }
             }
 
-            $pkDiv = ($status === 'selesai')
-                ? ($doc->docking_div ?? $doc->docking_final ?? (($isSecretaryEmp || $isDivHeadSelf) ? ($pkMandiri !== '-' ? $pkMandiri : ($doc->grade_original ?? '-')) : $pkDept))
-                : '-';
+            $pkDiv = '-';
+            if ($isSecretaryEmp) {
+                $pkDiv = '-';
+            } elseif ($isDivHeadSelf) {
+                $pkDiv = $pkMandiri;
+            } elseif ($status === 'selesai') {
+                $divScoreCalc = $calcDiv
+                    ?: ($isDeptHeadSelf ? $calcDept : (($kodeForm === '07-006-SH' && $calcDept) ? $calcDept : null));
+                $calcDivGrade = ($divScoreCalc && ($divScoreCalc['grand_total'] ?? 0) > 0)
+                    ? $calcService->scoreToGrade($divScoreCalc['grand_total'])
+                    : null;
+                $pkDiv = (!empty($doc->docking_div) && $doc->docking_div !== '-')
+                    ? $doc->docking_div
+                    : ((!empty($doc->docking_final) && $doc->docking_final !== '-')
+                        ? $doc->docking_final
+                        : ($calcDivGrade ?? ($pkDept !== '-' ? $pkDept : ($doc->grade_original ?? '-'))));
+            }
 
-            $pkFinal = ($status === 'selesai')
-                ? ($doc->docking_final ?? ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : ($pkMandiri !== '-' ? $pkMandiri : '-'))))
-                : '-';
-            if (empty($pkFinal)) {
+            $pkFinal = '-';
+            if ($isSecretaryEmp) {
                 $pkFinal = '-';
+            } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
+                $pkFinal = $pkDiv;
+            } elseif ($status === 'selesai') {
+                $pkFinal = (!empty($doc->docking_final) && $doc->docking_final !== '-')
+                    ? $doc->docking_final
+                    : ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : ($doc->grade_original ?? '-')));
             }
 
             $rawDate = $k->tgl_masuk ?? '';
