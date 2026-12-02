@@ -784,7 +784,7 @@ function revisiManager() {
             const formEl = ev ? ev.target : this.$el.querySelector('form[data-no-loader]');
             const formData = new FormData(formEl);
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 5000);
+            const timer = setTimeout(() => controller.abort(), 10000);
 
             try {
                 const resp = await fetch(this.formActionUrl, {
@@ -813,7 +813,7 @@ function revisiManager() {
             } catch (err) {
                 clearTimeout(timer);
                 if (err && err.name === 'AbortError') {
-                    this.ajaxError = 'Permintaan melebihi batas waktu 5 detik. Silakan tekan Coba Lagi.';
+                    this.ajaxError = 'Permintaan melebihi batas waktu 10 detik. Silakan tekan Coba Lagi.';
                 } else {
                     this.ajaxError = 'Terjadi gangguan jaringan saat menyimpan revisi. Silakan coba lagi.';
                 }
