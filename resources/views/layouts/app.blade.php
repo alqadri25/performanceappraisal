@@ -53,7 +53,7 @@
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 
     <!-- Chart.js for Donut / Pie Charts & Bar Charts -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <!-- Inter Font -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1235,8 +1235,24 @@
         }
       });
 
-      // 3. Background mirror auto-reload disabled to prevent overwriting local/imported Master Karyawan & Akun data on refresh.
-      // Explicit sync can still be triggered via ?sync=1 when needed.
+      // 3. Lightweight hover prefetching for internal sidebar/menu links (zero UI/DOM impact)
+      var prefetchedUrls = Object.create(null);
+      document.addEventListener('pointerenter', function(e) {
+        var link = e.target && e.target.closest ? e.target.closest('aside a[href], nav a[href]') : null;
+        if (!link || !link.href) return;
+        var urlObj;
+        try { urlObj = new URL(link.href, window.location.href); } catch (err) { return; }
+        if (urlObj.origin !== window.location.origin || urlObj.href === window.location.href) return;
+        var p = urlObj.pathname.toLowerCase();
+        if (p.includes('/logout') || p.includes('/export') || p.includes('/pdf') || p.includes('/download')) return;
+        if (prefetchedUrls[urlObj.href]) return;
+        prefetchedUrls[urlObj.href] = true;
+        var pf = document.createElement('link');
+        pf.rel = 'prefetch';
+        pf.href = urlObj.href;
+        pf.as = 'document';
+        document.head.appendChild(pf);
+      }, true);
     })();
   </script>
 

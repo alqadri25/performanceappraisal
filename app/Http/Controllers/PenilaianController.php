@@ -23,6 +23,24 @@ class PenilaianController extends Controller
 {
     protected SheetRepositoryInterface $repository;
     protected AppraisalCalculationService $calcService;
+    protected static ?array $settingsMemo = null;
+
+    public static function getCachedSetting(string $key, $default = null)
+    {
+        if (self::$settingsMemo === null) {
+            try {
+                self::$settingsMemo = DB::table('pengaturan')->pluck('value', 'key')->toArray();
+            } catch (\Throwable $e) {
+                self::$settingsMemo = [];
+            }
+        }
+        return self::$settingsMemo[$key] ?? $default;
+    }
+
+    public static function clearCachedSettings(): void
+    {
+        self::$settingsMemo = null;
+    }
 
     public function __construct(SheetRepositoryInterface $repository, AppraisalCalculationService $calcService)
     {
@@ -809,9 +827,7 @@ class PenilaianController extends Controller
             if ($divCode !== '') {
                 foreach ($matrixKjList as $kj) {
                     $sanitized = str_replace(' ', '', $kj);
-                    $divKjRow = DB::table('pengaturan')
-                        ->where('key', 'target_kuota_kj_' . $divCode . '_' . $sanitized)
-                        ->value('value');
+                    $divKjRow = self::getCachedSetting('target_kuota_kj_' . $divCode . '_' . $sanitized);
                     if ($divKjRow) {
                         $val = json_decode($divKjRow, true);
                         if (isset($val['S'])) {
@@ -832,7 +848,7 @@ class PenilaianController extends Controller
                     ? ['target_kuota_div_DIV-E', 'target_kuota_dept_ENGINEERING']
                     : ($userDept !== '' ? ['target_kuota_dept_' . $userDept] : []);
                 foreach ($deptKeys as $dk) {
-                    $valRaw = DB::table('pengaturan')->where('key', $dk)->value('value');
+                    $valRaw = self::getCachedSetting($dk);
                     $dec = $valRaw ? json_decode($valRaw, true) : null;
                     if ($dec && isset($dec['S'])) {
                         $candidate = [
@@ -851,7 +867,7 @@ class PenilaianController extends Controller
             }
 
             if (array_sum($deptAggWeights) <= 0) {
-                $pctRaw = DB::table('pengaturan')->where('key', 'target_kuota_pct')->value('value');
+                $pctRaw = self::getCachedSetting('target_kuota_pct');
                 $pctDec = $pctRaw ? json_decode($pctRaw, true) : null;
                 if ($pctDec && isset($pctDec['S'])) {
                     $candidate = [
@@ -992,7 +1008,7 @@ class PenilaianController extends Controller
                 foreach ($matrixKjList as $kj) {
                     $sanitized = str_replace(' ', '', $kj);
                     $divKjRow = ($divCode !== '')
-                        ? DB::table('pengaturan')->where('key', 'target_kuota_kj_' . $divCode . '_' . $sanitized)->value('value')
+                        ? self::getCachedSetting('target_kuota_kj_' . $divCode . '_' . $sanitized)
                         : null;
                     if ($divKjRow) {
                         $val = json_decode($divKjRow, true);
@@ -1041,7 +1057,7 @@ class PenilaianController extends Controller
                     }
                     $oSanitized = str_replace(' ', '', $oKj);
                     $oDivRow = ($divCode !== '')
-                        ? DB::table('pengaturan')->where('key', 'target_kuota_kj_' . $divCode . '_' . $oSanitized)->value('value')
+                        ? self::getCachedSetting('target_kuota_kj_' . $divCode . '_' . $oSanitized)
                         : null;
                     if ($oDivRow) {
                         $oVal = json_decode($oDivRow, true);
@@ -5785,21 +5801,38 @@ class PenilaianController extends Controller
     protected function persistScores(int $dokumenId, string $level, array $scores): void
     {
         $now = now()->toDateTimeString();
+        $existing = DB::table('nilai')
+            ->where('dokumen_id', $dokumenId)
+            ->where('level', $level)
+            ->pluck('skor', 'aspek_kode')
+            ->toArray();
+
+        $toInsert = [];
         foreach ($scores as $aspectCode => $val) {
             $numVal = floatval($val);
             if ($numVal <= 0) continue;
 
-            DB::table('nilai')->updateOrInsert(
-                [
+            if (array_key_exists($aspectCode, $existing)) {
+                if ((float)$existing[$aspectCode] !== $numVal) {
+                    DB::table('nilai')
+                        ->where('dokumen_id', $dokumenId)
+                        ->where('level', $level)
+                        ->where('aspek_kode', $aspectCode)
+                        ->update(['skor' => $numVal, 'updated_at' => $now]);
+                }
+            } else {
+                $toInsert[] = [
                     'dokumen_id' => $dokumenId,
                     'level' => $level,
                     'aspek_kode' => $aspectCode,
-                ],
-                [
                     'skor' => $numVal,
+                    'created_at' => $now,
                     'updated_at' => $now,
-                ]
-            );
+                ];
+            }
+        }
+        if (!empty($toInsert)) {
+            DB::table('nilai')->insert($toInsert);
         }
         $this->repository->clearCache('nilai');
     }
@@ -8517,7 +8550,7 @@ class PenilaianController extends Controller
         // Check if Admin/Superadmin set a custom quota for this Division in pengaturan
         $divKey = self::resolveDivisionCode($user, $subordinates);
         if ($divKey) {
-            $customDivVal = DB::table('pengaturan')->where('key', 'target_kuota_div_' . $divKey)->value('value');
+            $customDivVal = self::getCachedSetting('target_kuota_div_' . $divKey);
             if ($customDivVal) {
                 $cDivData = json_decode($customDivVal, true);
                 if (isset($cDivData['S'])) {
@@ -8551,8 +8584,8 @@ class PenilaianController extends Controller
         $sumTarget = $targetS + $targetA + $targetB + $targetC + $targetK;
 
         if ($sumTarget === 0 || $sumTarget !== $totalKaryawan) {
-            $pctSetting = DB::table('pengaturan')->where('key', 'target_kuota_pct')->first();
-            $targetPercentages = $pctSetting ? json_decode($pctSetting->value, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
+            $pctRaw = self::getCachedSetting('target_kuota_pct');
+            $targetPercentages = $pctRaw ? json_decode($pctRaw, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
 
             if ($totalKaryawan > 0) {
                 if ($sumTarget === 0) {
@@ -8610,7 +8643,7 @@ class PenilaianController extends Controller
         }
 
         foreach (array_unique($candidateKeys) as $key) {
-            $val = DB::table('pengaturan')->where('key', $key)->value('value');
+            $val = self::getCachedSetting($key);
             if ($val) {
                 $decoded = json_decode($val, true);
                 if (isset($decoded['S'])) {
@@ -8650,8 +8683,8 @@ class PenilaianController extends Controller
             }
         }
 
-        $pctSetting = DB::table('pengaturan')->where('key', 'target_kuota_pct')->first();
-        $targetPercentages = $pctSetting ? json_decode($pctSetting->value, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
+        $pctRaw = self::getCachedSetting('target_kuota_pct');
+        $targetPercentages = $pctRaw ? json_decode($pctRaw, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
         $counts = self::computeProportionalTargetCounts($totalKaryawan, $targetPercentages);
         $counts['total'] = $totalKaryawan;
 
@@ -10551,7 +10584,7 @@ class PenilaianController extends Controller
                 ];
             } elseif ($isDivHeadLaporan && !$hasSubFilters && $filterDept !== '' && strtoupper($filterDept) !== 'SEMUA') {
                 $deptUpper = strtoupper(trim($filterDept));
-                $deptSettingVal = DB::table('pengaturan')->where('key', 'target_kuota_dept_' . $deptUpper)->value('value');
+                $deptSettingVal = self::getCachedSetting('target_kuota_dept_' . $deptUpper);
                 $decodedDept = $deptSettingVal ? json_decode($deptSettingVal, true) : null;
                 if ($decodedDept && isset($decodedDept['S'])) {
                     $targetKuota = [
@@ -10639,7 +10672,7 @@ class PenilaianController extends Controller
                     ? ['target_kuota_div_DIV-E', 'target_kuota_dept_ENGINEERING']
                     : ['target_kuota_dept_' . $deptUpper];
                 foreach ($deptKeys as $dk) {
-                    $dVal = DB::table('pengaturan')->where('key', $dk)->value('value');
+                    $dVal = self::getCachedSetting($dk);
                     $dec = $dVal ? json_decode($dVal, true) : null;
                     if ($dec && isset($dec['S'])) {
                         $targetKuota = [
@@ -11202,7 +11235,10 @@ class PenilaianController extends Controller
         $targetDivRows = collect();
         $targetDivStatusMap = [];
         if ($user->isAdmin() || $user->isSuperadmin() || $user->isHr()) {
-            \App\Services\GoogleSyncService::buildTargetDivisionRows();
+            if ($request->boolean('sync') || !Cache::has('target_div_rows_fresh_v1')) {
+                \App\Services\GoogleSyncService::buildTargetDivisionRows();
+                Cache::put('target_div_rows_fresh_v1', true, 60);
+            }
             if (\Illuminate\Support\Facades\Schema::hasTable('targetdivision')) {
                 $targetDivRows = DB::table('targetdivision')
                     ->where('divisi', '!=', 'TOTAL')

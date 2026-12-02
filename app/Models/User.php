@@ -161,10 +161,22 @@ class User extends Authenticatable
         return self::generateBarcodeDataUri($this->nrp ?: (string)$this->id, $this->nama, $this->role);
     }
 
+    protected static array $karyawanMemo = [];
+
+    public static function findKaryawanByNrp(string $nrp): ?object
+    {
+        $key = trim($nrp);
+        if ($key === '') return null;
+        if (!array_key_exists($key, self::$karyawanMemo)) {
+            self::$karyawanMemo[$key] = \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $key)->first();
+        }
+        return self::$karyawanMemo[$key];
+    }
+
     public function getKaryawanAttribute()
     {
         if (empty($this->nrp)) return null;
-        return \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $this->nrp)->first();
+        return self::findKaryawanByNrp((string)$this->nrp);
     }
 
     public function getSignatureRecordAttribute()
@@ -566,7 +578,7 @@ class User extends Authenticatable
         }
         $nrp = trim((string)$this->nrp);
         if ($nrp !== '') {
-            $emp = \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $nrp)->first();
+            $emp = self::findKaryawanByNrp($nrp);
             if ($emp) {
                 $s = trim((string)($emp->seksi ?: ($emp->nama_sect ?: '')));
                 if ($s !== '' && $s !== '-') {
@@ -588,7 +600,7 @@ class User extends Authenticatable
         }
         $nrp = trim((string)$this->nrp);
         if ($nrp !== '') {
-            $emp = \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $nrp)->first();
+            $emp = self::findKaryawanByNrp($nrp);
             if ($emp) {
                 $lc = trim((string)($emp->line_category ?? ''));
                 if ($lc !== '' && $lc !== '-' && strtolower($lc) !== 'null') {
@@ -893,7 +905,7 @@ class User extends Authenticatable
 
         $nrp = trim((string)$this->nrp);
         if ($nrp !== '') {
-            $emp = \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $nrp)->first();
+            $emp = self::findKaryawanByNrp($nrp);
             if ($emp) {
                 $div = trim((string)($emp->division ?? ''));
                 if ($div !== '' && $div !== '-') {
@@ -932,7 +944,7 @@ class User extends Authenticatable
 
         $nrp = trim((string)$this->nrp);
         if ($nrp !== '') {
-            $emp = \Illuminate\Support\Facades\DB::table('karyawan')->where('nrp', $nrp)->first();
+            $emp = self::findKaryawanByNrp($nrp);
             if ($emp) {
                 $dept = trim((string)($emp->departemen ?? ''));
                 if ($dept !== '' && $dept !== '-') {

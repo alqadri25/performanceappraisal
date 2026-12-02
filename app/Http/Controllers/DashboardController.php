@@ -1419,7 +1419,7 @@ class DashboardController extends Controller
         // =========================================================================
         // D. DIVISION HEAD DASHBOARD LOGIC (Target Quota & Comparison S/A/B/C/K)
         // =========================================================================
-        $targetPctSetting = \Illuminate\Support\Facades\DB::table('pengaturan')->where('key', 'target_kuota_pct')->value('value');
+        $targetPctSetting = \App\Http\Controllers\PenilaianController::getCachedSetting('target_kuota_pct');
         $targetPercentages = $targetPctSetting ? json_decode($targetPctSetting, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
 
         $divSubordinates = [];
@@ -1526,7 +1526,7 @@ class DashboardController extends Controller
                 $uniqueDepts = array_values(array_unique(array_filter(array_column($divSubordinates, 'departemen'))));
                 $dSumS = 0; $dSumA = 0; $dSumB = 0; $dSumC = 0; $dSumK = 0;
                 foreach ($uniqueDepts as $ud) {
-                    $cDeptVal = DB::table('pengaturan')->where('key', 'target_kuota_dept_' . $ud)->value('value');
+                    $cDeptVal = \App\Http\Controllers\PenilaianController::getCachedSetting('target_kuota_dept_' . $ud);
                     if ($cDeptVal) {
                         $cd = json_decode($cDeptVal, true);
                         if (isset($cd['S'])) {
@@ -1553,8 +1553,8 @@ class DashboardController extends Controller
 
             // Fallback: If still 0 and division has employees, calculate proportional target based on company percentage
             if ($sumDivTargets === 0 && $divTotalKaryawan > 0) {
-                $pctSetting = DB::table('pengaturan')->where('key', 'target_kuota_pct')->first();
-                $pcts = $pctSetting ? json_decode($pctSetting->value, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
+                $pctRaw = \App\Http\Controllers\PenilaianController::getCachedSetting('target_kuota_pct');
+                $pcts = $pctRaw ? json_decode($pctRaw, true) : ['S' => 10, 'A' => 30, 'B' => 30, 'C' => 20, 'K' => 10];
                 $targetS = max(0, (int)round($divTotalKaryawan * (($pcts['S'] ?? 10) / 100)));
                 if ($targetS === 0 && $divTotalKaryawan >= 5) {
                     $targetS = 1;
@@ -2003,7 +2003,7 @@ class DashboardController extends Controller
 
             // Target counts aligned with all divisions (Read saved Admin target from pengaturan / targetdivision)
             $totAll07006 = count($allForm07006);
-            $savedAdminDivTargetRaw = DB::table('pengaturan')->where('key', 'target_kuota_divisi_07006')->value('value');
+            $savedAdminDivTargetRaw = \App\Http\Controllers\PenilaianController::getCachedSetting('target_kuota_divisi_07006');
             $savedAdminDivTarget = $savedAdminDivTargetRaw ? json_decode($savedAdminDivTargetRaw, true) : null;
 
             if (is_array($savedAdminDivTarget) && (isset($savedAdminDivTarget['S']) || isset($savedAdminDivTarget['A']))) {
