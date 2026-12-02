@@ -2707,6 +2707,12 @@ class PenilaianController extends Controller
                 if ($isGol4Up && $status === 'menunggu_section_head') {
                     continue;
                 }
+                if (in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY'], true) && $status === 'menunggu_dept_head') {
+                    continue;
+                }
+                if (in_array($kodeForm, ['07-006-DIV', '07-006-DIRECT'], true) && $status === 'menunggu_div_head') {
+                    continue;
+                }
                 // If employee has NO Foreman (and it's not a self-evaluation form 07-006 or Foreman self-evaluation 07-004), Foreman NEVER signs!
                 $isForemanSelfSigner = ($kodeForm === '07-004')
                     || str_contains(strtoupper((string)($karyawan['jabatan'] ?? '')), 'FOREMAN')
@@ -2741,11 +2747,20 @@ class PenilaianController extends Controller
             }
 
             $t = $dbTtdByLevel[$level] ?? null;
+            $needsRecoveryPersist = false;
 
-            // Signature MUST genuinely exist in database / sheet records ($t).
-            // NEVER synthesize or fake a signature if the reviewer has not signed or was purged during revision!
+            // Signature MUST genuinely exist in database / sheet records ($t),
+            // UNLESS the document status has already passed this stage AND real evaluation scores exist in 'nilai'.
+            // Never synthesize a signature if the reviewer has not saved scores or was purged during revision.
             if (!$t) {
-                continue;
+                $hasLevelScores = DB::table('nilai')
+                    ->where('dokumen_id', $dokumenId)
+                    ->where('level', $level)
+                    ->exists();
+                if (!$hasLevelScores) {
+                    continue;
+                }
+                $needsRecoveryPersist = true;
             }
 
             // Identify signer User and metadata
@@ -2770,7 +2785,7 @@ class PenilaianController extends Controller
                 $isSubordinate07006 = self::isSubordinateForm07006($karyawan, $dokumen['kode_form'] ?? null);
                 $isSectionHeadRole = self::isActualSectionHead($karyawan);
 
-                // Resolve from employee hierarchical NRP fields
+                // Resolve from document / employee hierarchical NRP fields
                 if ($level === 'foreman') {
                     if ($isKaryawan07006) {
                         continue;
@@ -2779,38 +2794,38 @@ class PenilaianController extends Controller
                         $signerName = $karyawan['nama_lengkap'] ?? ($karyawan['nama'] ?? null);
                         $signerRole = 'mandiri';
                     } else {
-                        $signerNrp = $karyawan['nrp_foreman'] ?? null;
-                        $signerName = $karyawan['foreman_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_foreman']) ? $dokumen['nrp_foreman'] : ($karyawan['nrp_foreman'] ?? null);
+                        $signerName = !empty($dokumen['nama_foreman']) ? $dokumen['nama_foreman'] : ($karyawan['foreman_nama'] ?? null);
                     }
                 } elseif ($level === 'section_head') {
                     if ($isKaryawan07006) {
-                        $signerNrp = $karyawan['nrp_section_head'] ?? null;
-                        $signerName = $karyawan['section_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_section_head']) ? $dokumen['nrp_section_head'] : ($karyawan['nrp_section_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
                         $signerRole = 'section_head';
                     } elseif ($isGol4Up) {
-                        $signerNrp = $karyawan['nrp_dept_head'] ?? null;
-                        $signerName = $karyawan['dept_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
                         $signerRole = 'dept_head';
                     } else {
-                        $signerNrp = $karyawan['nrp_section_head'] ?? null;
-                        $signerName = $karyawan['section_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_section_head']) ? $dokumen['nrp_section_head'] : ($karyawan['nrp_section_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
                     }
                 } elseif ($level === 'dept_head') {
                     if ($isKaryawan07006) {
-                        $signerNrp = $karyawan['nrp_dept_head'] ?? null;
-                        $signerName = $karyawan['dept_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
                         $signerRole = 'dept_head';
                     } elseif ($isGol4Up) {
-                        $signerNrp = $karyawan['nrp_div_head'] ?? null;
-                        $signerName = $karyawan['div_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_div_head']) ? $dokumen['nrp_div_head'] : ($karyawan['nrp_div_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_div_head']) ? $dokumen['nama_div_head'] : ($karyawan['div_head_nama'] ?? null);
                         $signerRole = 'div_head';
                     } else {
-                        $signerNrp = $karyawan['nrp_dept_head'] ?? null;
-                        $signerName = $karyawan['dept_head_nama'] ?? null;
+                        $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
+                        $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
                     }
                 } elseif ($level === 'div_head') {
-                    $signerNrp = $karyawan['nrp_div_head'] ?? null;
-                    $signerName = $karyawan['div_head_nama'] ?? null;
+                    $signerNrp = !empty($dokumen['nrp_div_head']) ? $dokumen['nrp_div_head'] : ($karyawan['nrp_div_head'] ?? null);
+                    $signerName = !empty($dokumen['nama_div_head']) ? $dokumen['nama_div_head'] : ($karyawan['div_head_nama'] ?? null);
                     $signerRole = 'div_head';
                 }
 
@@ -2861,11 +2876,46 @@ class PenilaianController extends Controller
                 $finalDataUri = \App\Models\User::generateBarcodeDataUri($displayNrp, $displayName, $displayRole);
             }
 
+            if ($needsRecoveryPersist) {
+                $recoveredTgl = !empty($dokumen['updated_at']) ? $dokumen['updated_at'] : now()->toDateTimeString();
+                $recoveredScores = DB::table('nilai')->where('dokumen_id', $dokumenId)->where('level', $level)->pluck('skor', 'aspek_kode')->toArray();
+                $recoveredHash = hash('sha256', json_encode([
+                    'dokumen_id' => $dokumenId,
+                    'level' => $level,
+                    'user_id' => $userObj->id ?? 0,
+                    'nrp_user' => $displayNrp,
+                    'scores' => $recoveredScores,
+                    'timestamp' => $recoveredTgl,
+                ]));
+                try {
+                    DB::table('tanda_tangan')->updateOrInsert(
+                        ['dokumen_id' => $dokumenId, 'level' => $level],
+                        [
+                            'user_id' => (int)($userObj->id ?? 0),
+                            'nrp' => $displayNrp !== '-' ? $displayNrp : null,
+                            'nama' => $displayName,
+                            'role' => $userObj->role ?? $signerRole,
+                            'tgl_ttd' => $recoveredTgl,
+                            'ip' => request()?->ip() ?? '',
+                            'user_agent' => request()?->userAgent() ?? '',
+                            'hash_snapshot' => $recoveredHash,
+                            'ttd_image' => $finalDataUri,
+                            'created_at' => $recoveredTgl,
+                            'updated_at' => now()->toDateTimeString(),
+                        ]
+                    );
+                    $this->repository->clearCache('tanda_tangan');
+                    Cache::forget('sheet_all_tanda_tangan');
+                } catch (\Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning("Auto-recover tanda_tangan failed for doc {$dokumenId} level {$level}: " . $e->getMessage());
+                }
+            }
+
             $entry = $t ?: [
                 'dokumen_id' => $dokumenId,
                 'level' => $level,
                 'user_id' => $userObj->id ?? null,
-                'tgl_ttd' => now()->toDateTimeString(),
+                'tgl_ttd' => !empty($dokumen['updated_at']) ? $dokumen['updated_at'] : now()->toDateTimeString(),
             ];
 
             $entry['user'] = $userObj ? (array)$userObj : null;
@@ -5070,7 +5120,7 @@ class PenilaianController extends Controller
         // 3. Process Barcode / QR Code Digital Signature (from sheet users or auto-generated from NRP & Nama)
         $signaturePath = $user->barcode_ttd ?: \App\Models\User::generateBarcodeDataUri($user->nrp ?: (string)$user->id, $user->nama, $user->role);
         $user->signature_path = $signaturePath;
-        if (empty($user->barcodettd) || empty($user->ttdbarcode)) {
+        if (empty($user->barcodettd) || !str_starts_with((string)$user->barcodettd, 'data:image') || empty($user->ttdbarcode) || !str_starts_with((string)$user->ttdbarcode, 'data:image')) {
             $user->barcodettd = $signaturePath;
             $user->ttdbarcode = $signaturePath;
             $user->save();
@@ -6434,18 +6484,43 @@ class PenilaianController extends Controller
      */
     public function verifikasi($kode)
     {
-        $dokumen = $this->repository->find('dokumen', 'kode_verifikasi', $kode);
+        $dokumenRow = DB::table('dokumen')->where('kode_verifikasi', $kode)->first();
+        $dokumen = $dokumenRow ? (array)$dokumenRow : $this->repository->find('dokumen', 'kode_verifikasi', $kode);
         if (!$dokumen) {
             return view('penilaian.verifikasi_invalid', ['kode' => $kode]);
         }
 
-        $karyawan = $this->repository->find('karyawan', 'nrp', $dokumen['nrp']);
+        $kRow = DB::table('karyawan')->where('nrp', $dokumen['nrp'])->first();
+        $karyawan = $kRow ? (array)$kRow : $this->repository->find('karyawan', 'nrp', $dokumen['nrp']);
         $periode = $this->repository->find('periode', 'id', $dokumen['periode_id'] ?? 1);
-        $ttdList = $this->repository->where('tanda_tangan', ['dokumen_id' => $dokumen['id']]);
-        
-        foreach ($ttdList as &$t) {
-            $t['user'] = $this->repository->find('users', 'id', $t['user_id']);
+
+        $ttdList = DB::table('tanda_tangan')
+            ->where('dokumen_id', $dokumen['id'])
+            ->get()
+            ->map(fn($r) => (array)$r)
+            ->toArray();
+        if (empty($ttdList)) {
+            $ttdList = $this->repository->where('tanda_tangan', ['dokumen_id' => $dokumen['id']]);
         }
+
+        foreach ($ttdList as &$t) {
+            $uObj = !empty($t['nrp'])
+                ? DB::table('app_users')->where('nrp', trim((string)$t['nrp']))->first()
+                : null;
+            if (!$uObj && !empty($t['user_id'])) {
+                $uObj = DB::table('app_users')->where('id', $t['user_id'])->first();
+            }
+            if ($uObj) {
+                $t['user'] = (array)$uObj;
+            } else {
+                $uRepo = !empty($t['user_id']) ? $this->repository->find('users', 'id', $t['user_id']) : null;
+                $t['user'] = $uRepo ?: [
+                    'nama' => $t['nama'] ?? 'Penilai',
+                    'nrp' => $t['nrp'] ?? '-',
+                ];
+            }
+        }
+        unset($t);
 
         return view('penilaian.verifikasi', compact('dokumen', 'karyawan', 'periode', 'ttdList'));
     }
