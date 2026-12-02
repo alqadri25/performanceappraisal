@@ -5575,25 +5575,13 @@ class PenilaianController extends Controller
             }
         }
 
-        // Invalidate signatures at and above target level (delete physical file and DB record)
         $oldTtds = DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->get();
-        foreach ($oldTtds as $t) {
-            if (!empty($t->ttd_image) && Storage::disk('public')->exists($t->ttd_image)) {
-                try { Storage::disk('public')->delete($t->ttd_image); } catch (\Throwable $e) {}
-            }
-        }
-        DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->delete();
 
-        // Wipe downstream evaluation scores from database (nilai)
-        // Nilai Dept Head dan Division Head wajib kosong jika direvisi ke Section Head / Foreman
         $scoresToWipe = [];
         if ($isGol4UpRevisi) {
-            if ($targetLevel === 'dept_head') {
-                $scoresToWipe = ['dept_head', 'div_head', 'division_head'];
-            } else {
-                // Section Head / Foreman target
-                $scoresToWipe = ['section_head', 'dept_head', 'div_head', 'division_head'];
-            }
+            $scoresToWipe = ($targetLevel === 'dept_head')
+                ? ['dept_head', 'div_head', 'division_head']
+                : ['section_head', 'dept_head', 'div_head', 'division_head'];
         } else {
             if ($targetLevel === 'dept_head') {
                 $scoresToWipe = ['div_head', 'division_head'];
@@ -5602,9 +5590,6 @@ class PenilaianController extends Controller
             } else {
                 $scoresToWipe = ['section_head', 'dept_head', 'div_head', 'division_head'];
             }
-        }
-        if (!empty($scoresToWipe)) {
-            DB::table('nilai')->where('dokumen_id', $id)->whereIn('level', array_unique($scoresToWipe))->delete();
         }
 
         $docUpdates = [
@@ -5618,7 +5603,40 @@ class PenilaianController extends Controller
             $docUpdates['grade_original'] = null;
         }
 
-        DB::table('dokumen')->where('id', $id)->update($docUpdates);
+        $lock = Cache::lock("revisi_lock_{$id}", 5);
+        if (!$lock->get()) {
+            return back()->with('warning', 'Permintaan revisi untuk dokumen ini sedang diproses. Mohon tunggu sebentar.');
+        }
+
+        try {
+        DB::transaction(function () use ($id, $levelsToInvalidate, $scoresToWipe, $docUpdates, $user, $targetLevel, $catatanRevisi) {
+            DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->delete();
+
+            if (!empty($scoresToWipe)) {
+                DB::table('nilai')->where('dokumen_id', $id)->whereIn('level', array_unique($scoresToWipe))->delete();
+            }
+
+            DB::table('dokumen')->where('id', $id)->update($docUpdates);
+
+            // Log audit directly to local DB (synced asynchronously with document bundle)
+            DB::table('audit_log')->insert([
+                'waktu' => now()->toDateTimeString(),
+                'user_id' => $user->id,
+                'aksi' => 'revisi_dokumen',
+                'dokumen_id' => $id,
+                'detail' => "User {$user->nama} mengembalikan dokumen ID {$id} untuk direvisi ke {$targetLevel}. Alasan: {$catatanRevisi}",
+                'created_at' => now()->toDateTimeString(),
+            ]);
+        });
+        } finally {
+            $lock->release();
+        }
+
+        foreach ($oldTtds as $t) {
+            if (!empty($t->ttd_image) && Storage::disk('public')->exists($t->ttd_image)) {
+                try { Storage::disk('public')->delete($t->ttd_image); } catch (\Throwable $e) {}
+            }
+        }
 
         // Instantly clear all cache keys
         $this->repository->clearCache('dokumen');
@@ -5629,16 +5647,6 @@ class PenilaianController extends Controller
         Cache::forget("sheet_all_tanda_tangan");
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
-
-        // Log audit directly to local DB (synced asynchronously with document bundle)
-        DB::table('audit_log')->insert([
-            'waktu' => now()->toDateTimeString(),
-            'user_id' => $user->id,
-            'aksi' => 'revisi_dokumen',
-            'dokumen_id' => $id,
-            'detail' => "User {$user->nama} mengembalikan dokumen ID {$id} untuk direvisi ke {$targetLevel}. Alasan: {$catatanRevisi}",
-            'created_at' => now()->toDateTimeString(),
-        ]);
 
         // Per-document sync to Google Spreadsheet (never overwrites other documents)
         try {

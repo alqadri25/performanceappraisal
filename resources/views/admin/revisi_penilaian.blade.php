@@ -229,7 +229,7 @@
                 </thead>
                 <tbody>
                     @forelse($enrichedItems as $idx => $item)
-                    <tr class="hover:bg-slate-50 transition-colors group">
+                    <tr class="hover:bg-slate-50 transition-colors group" data-doc-row="{{ $item->doc_id }}">
                         
                         <!-- NO (Sticky Left) -->
                         <td class="py-2.5 px-2 border-b border-r border-slate-300 text-center font-bold text-slate-800 bg-white group-hover:bg-slate-100 whitespace-nowrap w-12 min-w-[48px] max-w-[48px] sticky left-0 z-20">
@@ -305,13 +305,13 @@
                                     default => ucwords(str_replace('_', ' ', $effectiveStatus)),
                                 };
                             @endphp
-                            <span class="px-2 py-0.5 text-[10px] font-bold border inline-block whitespace-nowrap {{ $statusBadgeClass }}">
+                            <span data-status-badge class="px-2 py-0.5 text-[10px] font-bold border inline-block whitespace-nowrap {{ $statusBadgeClass }}">
                                 {{ $statusLabel }}
                             </span>
                         </td>
 
                         <!-- NILAI FOREMAN -->
-                        <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
+                        <td data-level-cell="foreman" class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(!$item->needs_foreman)
                                 <span class="text-[10.5px] text-slate-400 italic">Tanpa FM</span>
                             @elseif($item->foreman_signed)
@@ -334,7 +334,7 @@
                         </td>
 
                         <!-- NILAI SECTION HEAD -->
-                        <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
+                        <td data-level-cell="section_head" class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(!$item->needs_section_head)
                                 <span class="text-[10.5px] text-slate-400 italic">-</span>
                             @elseif($item->section_signed)
@@ -357,7 +357,7 @@
                         </td>
 
                         <!-- NILAI DEPT HEAD -->
-                        <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
+                        <td data-level-cell="dept_head" class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(!$item->needs_dept_head)
                                 <span class="text-[10.5px] text-slate-400 italic">-</span>
                             @elseif($item->dept_signed)
@@ -380,7 +380,7 @@
                         </td>
 
                         <!-- NILAI DIV HEAD -->
-                        <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
+                        <td data-level-cell="div_head" class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(!$item->needs_div_head)
                                 <span class="text-[10.5px] text-slate-400 italic">-</span>
                             @elseif($item->div_signed)
@@ -403,7 +403,7 @@
                         </td>
 
                         <!-- NILAI AKHIR / GRADE -->
-                        <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap bg-slate-50/40">
+                        <td data-nilai-akhir class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap bg-slate-50/40">
                             @if(!in_array($item->status, ['menunggu_foreman', 'draft', 'menunggu_section_head', 'revisi']) && ($item->total_nilai ?? 0) > 0)
                                 <div class="font-black text-slate-900 font-mono text-xs">{{ number_format($item->total_nilai, 2) }}</div>
                                 @if(!empty($item->grade_original))
@@ -504,9 +504,14 @@
             </div>
 
             <!-- Modal Body Form with Scrollable Content & Pinned Sticky Footer -->
-            <form :action="formActionUrl" method="POST" class="flex flex-col flex-1 overflow-hidden" @submit="if (isSubmitting) { $event.preventDefault(); return; } isSubmitting = true;">
+            <form :action="formActionUrl" method="POST" data-no-loader class="flex flex-col flex-1 overflow-hidden" @submit.prevent="submitRevisiAjax($event)">
                 @csrf
                 <input type="hidden" name="target_level" :value="primaryTargetLevel">
+
+                <div x-show="ajaxError" x-cloak class="mx-5 mt-3 p-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs flex items-center justify-between gap-2">
+                    <span x-text="ajaxError"></span>
+                    <button type="button" @click="submitRevisiAjax()" class="px-2 py-1 bg-rose-600 text-white font-bold text-[11px] shrink-0 cursor-pointer">Coba Lagi</button>
+                </div>
 
                 <!-- Scrollable Body Container -->
                 <div class="p-5 space-y-4 overflow-y-auto flex-1 max-h-[calc(92vh-140px)]">
@@ -713,6 +718,14 @@
         </div>
     </div>
 
+        <!-- Toast Notification for In-Place AJAX Revision -->
+        <div x-show="toastMessage" x-cloak x-transition
+             class="fixed bottom-5 right-5 z-50 max-w-md bg-emerald-700 text-white px-4 py-3 shadow-xl border border-emerald-900 flex items-center gap-3 text-xs font-bold">
+            <span>✅</span>
+            <span x-text="toastMessage"></span>
+            <button type="button" @click="toastMessage = ''" class="ml-auto text-white/80 hover:text-white cursor-pointer">&times;</button>
+        </div>
+
 </div>
 
 <script>
@@ -724,6 +737,8 @@ function revisiManager() {
         alasanRevisi: '',
         formActionUrl: '',
         isSubmitting: false,
+        ajaxError: '',
+        toastMessage: '',
 
         get primaryTargetLevel() {
             if (this.selectedTargets.includes('foreman')) return 'foreman';
@@ -736,6 +751,7 @@ function revisiManager() {
 
         openRevisiModal(doc) {
             this.isSubmitting = false;
+            this.ajaxError = '';
             this.activeDoc = doc;
             this.alasanRevisi = '';
             this.selectedTargets = [];
@@ -758,6 +774,98 @@ function revisiManager() {
             this.formActionUrl = baseRoute.replace(':id', doc.doc_id);
 
             this.showModal = true;
+        },
+
+        async submitRevisiAjax(ev) {
+            if (this.isSubmitting || this.selectedTargets.length === 0 || !this.formActionUrl) return;
+            this.isSubmitting = true;
+            this.ajaxError = '';
+
+            const formEl = ev ? ev.target : this.$el.querySelector('form[data-no-loader]');
+            const formData = new FormData(formEl);
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 5000);
+
+            try {
+                const resp = await fetch(this.formActionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: formData,
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok || !data.success) {
+                    this.ajaxError = data.message || 'Gagal menyimpan revisi. Silakan coba lagi.';
+                    return;
+                }
+
+                if (data.dokumen) {
+                    this.applyRowUpdate(data.dokumen);
+                }
+                this.showModal = false;
+                this.toastMessage = data.message || 'Revisi berhasil disimpan. Data telah diperbarui.';
+                setTimeout(() => { this.toastMessage = ''; }, 5000);
+            } catch (err) {
+                clearTimeout(timer);
+                if (err && err.name === 'AbortError') {
+                    this.ajaxError = 'Permintaan melebihi batas waktu 5 detik. Silakan tekan Coba Lagi.';
+                } else {
+                    this.ajaxError = 'Terjadi gangguan jaringan saat menyimpan revisi. Silakan coba lagi.';
+                }
+            } finally {
+                this.isSubmitting = false;
+            }
+        },
+
+        applyRowUpdate(doc) {
+            const row = document.querySelector('tr[data-doc-row="' + doc.id + '"]');
+            if (!row) return;
+
+            const badge = row.querySelector('[data-status-badge]');
+            if (badge) {
+                const badgeMap = {
+                    menunggu_foreman: 'bg-amber-50 text-amber-800 border-amber-300',
+                    menunggu_secretary: 'bg-teal-50 text-teal-800 border-teal-300',
+                    menunggu_section_head: 'bg-sky-50 text-sky-800 border-sky-300',
+                    menunggu_dept_head: 'bg-indigo-50 text-indigo-800 border-indigo-300',
+                    menunggu_div_head: 'bg-purple-50 text-purple-800 border-purple-300',
+                    selesai: 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold',
+                    revisi: 'bg-rose-50 text-rose-800 border-rose-300 font-bold'
+                };
+                badge.className = 'px-2 py-0.5 text-[10px] font-bold border inline-block whitespace-nowrap ' + (badgeMap[doc.status] || 'bg-slate-100 text-slate-700 border-slate-300');
+                badge.textContent = doc.status_label || doc.status;
+            }
+
+            const invalidated = Array.isArray(doc.invalidated_levels) ? doc.invalidated_levels : [];
+            const wiped = Array.isArray(doc.wiped_scores) ? doc.wiped_scores : [];
+            invalidated.forEach((lvl) => {
+                const cell = row.querySelector('[data-level-cell="' + lvl + '"]');
+                if (!cell) return;
+                const scoreDiv = cell.querySelector('.font-mono');
+                const tagSpan = cell.querySelector('span');
+                if (wiped.includes(lvl) || doc.reset_nilai) {
+                    cell.innerHTML = '<span class="text-[10.5px] text-slate-400 italic">Belum Isi</span>';
+                } else if (tagSpan && tagSpan.textContent.includes('TTD')) {
+                    tagSpan.className = 'px-1.5 py-0.2 text-[9.5px] font-bold border border-amber-300 bg-amber-50 text-amber-800 inline-block';
+                    tagSpan.textContent = 'Draft';
+                }
+            });
+
+            if (['menunggu_foreman', 'draft', 'menunggu_section_head', 'revisi'].includes(doc.status)) {
+                const finalCell = row.querySelector('[data-nilai-akhir]');
+                if (finalCell) {
+                    finalCell.innerHTML = '<span class="text-[10.5px] text-slate-400">-</span>';
+                }
+            }
+
+            if (this.activeDoc && Number(this.activeDoc.doc_id) === Number(doc.id)) {
+                this.activeDoc.status = doc.status;
+            }
         }
     }
 }

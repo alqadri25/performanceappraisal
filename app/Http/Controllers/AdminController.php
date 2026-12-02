@@ -4229,6 +4229,9 @@ class AdminController extends Controller
         $targetLevels = array_values(array_unique(array_filter($targetLevels)));
 
         if (empty($targetLevels)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => 'Pilih minimal satu tingkat revisi.'], 422);
+            }
             return back()->with('error', 'Pilih minimal satu tingkat revisi.');
         }
 
@@ -4420,6 +4423,16 @@ class AdminController extends Controller
         }, $targetLevels);
         $targetLabelStr = implode(', ', $targetLabels);
 
+        $lock = Cache::lock("revisi_lock_{$id}", 5);
+        if (!$lock->get()) {
+            $msgDup = 'Permintaan revisi untuk dokumen ini sedang diproses. Mohon tunggu sebentar.';
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msgDup], 429);
+            }
+            return back()->with('warning', $msgDup);
+        }
+
+        try {
         DB::transaction(function () use ($id, $levelsToInvalidate, $scoresToWipe, $docUpdates, $user, $karyawan, $targetLabelStr, $alasan, $resetNilai) {
             DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $levelsToInvalidate)->delete();
 
@@ -4439,6 +4452,9 @@ class AdminController extends Controller
                 'updated_at' => now()->toDateTimeString(),
             ]);
         });
+        } finally {
+            $lock->release();
+        }
 
         // Hapus berkas tanda tangan fisik setelah transaksi DB berhasil
         foreach ($oldTtds as $t) {
@@ -4465,7 +4481,35 @@ class AdminController extends Controller
             \Illuminate\Support\Facades\Log::warning("Revisi sync notice: " . $e->getMessage());
         }
 
-        return back()->with('success', "Form penilaian {$karyawan->nama_lengkap} ({$karyawan->nrp}) berhasil dikembalikan untuk dinilai ulang oleh {$targetLabelStr}. Status saat ini: " . ucwords(str_replace('_', ' ', $newStatus)) . ".");
+        $statusLabel = match($newStatus) {
+            'menunggu_foreman' => 'Menunggu Foreman',
+            'menunggu_secretary' => 'Menunggu Secretary',
+            'menunggu_section_head' => 'Menunggu Section Head',
+            'menunggu_dept_head' => 'Menunggu Department Head',
+            'menunggu_div_head' => 'Menunggu Division Head',
+            'selesai' => 'Selesai',
+            'revisi' => 'Revisi',
+            default => ucwords(str_replace('_', ' ', $newStatus)),
+        };
+        $successMsg = "Revisi berhasil disimpan. Form penilaian {$karyawan->nama_lengkap} ({$karyawan->nrp}) dikembalikan ke {$targetLabelStr} ({$statusLabel}).";
+
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $successMsg,
+                'dokumen' => [
+                    'id' => (int)$id,
+                    'previous_status' => $docStatusCur,
+                    'status' => $newStatus,
+                    'status_label' => $statusLabel,
+                    'invalidated_levels' => $levelsToInvalidate,
+                    'wiped_scores' => $scoresToWipe,
+                    'reset_nilai' => $resetNilai,
+                ],
+            ]);
+        }
+
+        return back()->with('success', $successMsg);
     }
 
     /**

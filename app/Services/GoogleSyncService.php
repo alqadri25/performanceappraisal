@@ -1467,27 +1467,34 @@ class GoogleSyncService
             'dokumen_dinilai_row' => $dokDinilaiRow,
         ];
 
-        try {
-            $response = Http::timeout(25)->withoutVerifying()->post($appscriptUrl, $payload);
-            if ($response->successful()) {
-                $body = $response->json();
-                if (isset($body['status']) && $body['status'] === 'success') {
-                    DB::table('pengaturan')->updateOrInsert(
-                        ['key' => 'terakhir_push_google'],
-                        ['value' => date('d F Y, H:i') . ' WIB']
-                    );
-                    return ['success' => true, 'data' => $body];
+        $lastError = null;
+        for ($attempt = 1; $attempt <= 2; $attempt++) {
+            try {
+                $response = Http::timeout(8)->withoutVerifying()->post($appscriptUrl, $payload);
+                if ($response->successful()) {
+                    $body = $response->json();
+                    if (isset($body['status']) && $body['status'] === 'success') {
+                        DB::table('pengaturan')->updateOrInsert(
+                            ['key' => 'terakhir_push_google'],
+                            ['value' => date('d F Y, H:i') . ' WIB']
+                        );
+                        return ['success' => true, 'data' => $body];
+                    }
+                    if (isset($body['status']) && $body['status'] === 'unknown_action') {
+                        Log::warning("Apps Script does not support upsert_document_bundle yet for doc {$dokumenId}, falling back to operational syncTables.");
+                        return self::syncTables(['dokumen', 'nilai', 'tanda_tangan', 'indikator', 'audit_log'], false);
+                    }
                 }
-                if (isset($body['status']) && $body['status'] === 'unknown_action') {
-                    Log::warning("Apps Script does not support upsert_document_bundle yet for doc {$dokumenId}, falling back to operational syncTables.");
-                    return self::syncTables(['dokumen', 'nilai', 'tanda_tangan', 'indikator', 'audit_log'], false);
-                }
+                $lastError = 'HTTP ' . $response->status();
+            } catch (\Throwable $e) {
+                $lastError = $e->getMessage();
             }
-            return ['success' => false, 'status' => $response->status()];
-        } catch (\Throwable $e) {
-            Log::warning("syncDocumentBundle failed for doc {$dokumenId}: " . $e->getMessage());
-            return ['success' => false, 'error' => $e->getMessage()];
+            if ($attempt < 2) {
+                usleep(300000);
+            }
         }
+        Log::warning("syncDocumentBundle failed after retry for doc {$dokumenId}: " . ($lastError ?? 'unknown'));
+        return ['success' => false, 'error' => $lastError ?? 'unknown'];
     }
 
     /**
@@ -1505,7 +1512,7 @@ class GoogleSyncService
             }
         };
 
-        if (!self::isServerless() && function_exists('defer')) {
+        if (function_exists('defer')) {
             defer($run);
         } else {
             $run();
