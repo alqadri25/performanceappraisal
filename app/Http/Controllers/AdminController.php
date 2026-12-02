@@ -4270,14 +4270,21 @@ class AdminController extends Controller
         $hasSlot = fn(string $slot): bool => in_array($slot, $scoresByLevel, true) || in_array($slot, $ttdByLevel, true);
         $docStatusCur = (string)($dokumen->status ?? '');
 
+        $ajaxErr = function (string $msg, int $code = 422) use ($request) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['success' => false, 'message' => $msg], $code);
+            }
+            return back()->with('error', $msg);
+        };
+
         if (in_array('secretary', $targetLevels) && !$hasSlot('foreman') && !in_array($docStatusCur, ['menunggu_div_head', 'selesai'], true)) {
-            return back()->with('error', 'Tidak dapat merevisi ke Secretary karena Secretary belum pernah mengisi penilaian untuk dokumen ini.');
+            return $ajaxErr('Tidak dapat merevisi ke Secretary karena Secretary belum pernah mengisi penilaian untuk dokumen ini.');
         }
         if (in_array('section_head', $targetLevels)) {
             $hasSec = ($isShFormDoc ? $hasSlot('foreman') : $hasSlot('section_head'))
                 || in_array($docStatusCur, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'], true);
             if (!$hasSec) {
-                return back()->with('error', 'Tidak dapat merevisi ke Section Head karena Section Head belum pernah mengisi penilaian untuk dokumen ini.');
+                return $ajaxErr('Tidak dapat merevisi ke Section Head karena Section Head belum pernah mengisi penilaian untuk dokumen ini.');
             }
         }
         if (in_array('dept_head', $targetLevels)) {
@@ -4286,7 +4293,7 @@ class AdminController extends Controller
                 : ($isShFormDoc ? $hasSlot('section_head') : $hasSlot('dept_head')))
                 || in_array($docStatusCur, ['menunggu_div_head', 'selesai'], true);
             if (!$hasDept) {
-                return back()->with('error', 'Tidak dapat merevisi ke Department Head karena Department Head belum pernah mengisi penilaian untuk dokumen ini.');
+                return $ajaxErr('Tidak dapat merevisi ke Department Head karena Department Head belum pernah mengisi penilaian untuk dokumen ini.');
             }
         }
         if (in_array('div_head', $targetLevels)) {
@@ -4294,7 +4301,7 @@ class AdminController extends Controller
                 ? ($hasSlot('dept_head') || $hasSlot('div_head'))
                 : ($isDivFormDoc ? ($hasSlot('foreman') || $hasSlot('dept_head') || $hasSlot('div_head')) : $hasSlot('div_head'));
             if (!$hasDiv && $dokumen->status !== 'selesai') {
-                return back()->with('error', 'Tidak dapat merevisi ke Division Head karena Division Head belum menandatangani dokumen ini.');
+                return $ajaxErr('Tidak dapat merevisi ke Division Head karena Division Head belum menandatangani dokumen ini.');
             }
         }
 

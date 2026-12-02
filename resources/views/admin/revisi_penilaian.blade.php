@@ -419,7 +419,8 @@
                             <div class="flex items-center justify-center gap-1.5">
                                 @if($item->has_any_revision)
                                     <button type="button" 
-                                            @click="openRevisiModal({{ json_encode($item) }})"
+                                            data-revisi-btn
+                                            @click="openRevisiModal(docsById[{{ (int)$item->doc_id }}] || {{ json_encode($item) }})"
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#92302e] hover:bg-[#7e2524] text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
                                             title="Buka pilihan revisi penilai untuk form ini">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -731,6 +732,7 @@
 <script>
 function revisiManager() {
     return {
+        docsById: @json(collect($enrichedItems)->keyBy('doc_id')),
         showModal: false,
         activeDoc: null,
         selectedTargets: [],
@@ -787,20 +789,27 @@ function revisiManager() {
             const timer = setTimeout(() => controller.abort(), 10000);
 
             try {
+                const csrfMeta = document.querySelector('meta[name="csrf-token"]');
                 const resp = await fetch(this.formActionUrl, {
                     method: 'POST',
                     headers: {
                         'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
+                        'X-Requested-With': 'XMLHttpRequest',
+                        ...(csrfMeta ? { 'X-CSRF-TOKEN': csrfMeta.content } : {})
                     },
                     body: formData,
                     signal: controller.signal
                 });
                 clearTimeout(timer);
 
+                if (resp.status === 419) {
+                    this.ajaxError = 'Sesi halaman kedaluwarsa (419). Silakan refresh halaman lalu coba lagi.';
+                    return;
+                }
+
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok || !data.success) {
-                    this.ajaxError = data.message || 'Gagal menyimpan revisi. Silakan coba lagi.';
+                    this.ajaxError = data.message || ('Gagal menyimpan revisi (HTTP ' + resp.status + '). Silakan coba lagi.');
                     return;
                 }
 
@@ -865,6 +874,19 @@ function revisiManager() {
 
             if (this.activeDoc && Number(this.activeDoc.doc_id) === Number(doc.id)) {
                 this.activeDoc.status = doc.status;
+            }
+            const cachedDoc = this.docsById && this.docsById[doc.id];
+            if (cachedDoc) {
+                cachedDoc.status = doc.status;
+                if (invalidated.includes('div_head') && doc.status !== 'selesai') {
+                    cachedDoc.can_revisi_div = false;
+                }
+                if (doc.reset_nilai) {
+                    if (invalidated.includes('dept_head')) cachedDoc.can_revisi_dept = false;
+                    if (invalidated.includes('section_head')) cachedDoc.can_revisi_section = false;
+                    if (invalidated.includes('foreman')) cachedDoc.can_revisi_foreman = false;
+                    if (invalidated.includes('secretary')) cachedDoc.can_revisi_secretary = false;
+                }
             }
         }
     }
