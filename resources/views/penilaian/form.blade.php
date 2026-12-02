@@ -3946,6 +3946,7 @@ function penilaianApp() {
             }
 
             this.isSigning = true;
+            setTimeout(() => { this.isSigning = false; }, 10000);
             return true;
         }
     }

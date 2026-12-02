@@ -5296,8 +5296,15 @@ class PenilaianController extends Controller
         $nextStatus = $dokumen['status'] ?? 'draft';
         $levelTitle = 'Penilai';
 
-        // 4 - 9. Wrap entire persistence logic in withoutSync to eliminate all synchronous remote HTTP overhead
+        $signLock = Cache::lock("sign_lock_{$id}_{$level}", 5);
+        if (!$signLock->get()) {
+            return back()->with('warning', 'Pengiriman penilaian sedang diproses. Mohon tunggu sebentar.');
+        }
+
+        try {
+        // 4 - 9. Wrap entire atomic persistence logic in DB::transaction + withoutSync to eliminate all synchronous remote HTTP overhead
         \App\Repositories\SheetRepository::withoutSync(function () use ($id, $scores, $subFormVariant, $dokumen, $user, $level, $signLevel, $request, $hashSnapshot, $signaturePath, &$nextStatus, &$levelTitle) {
+        DB::transaction(function () use ($id, $scores, $subFormVariant, $dokumen, $user, $level, $signLevel, $request, $hashSnapshot, $signaturePath, &$nextStatus, &$levelTitle) {
             // 4. Save Scores to 'nilai'
             if ($subFormVariant === 'div_head' && self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                 $this->persistScores($id, 'dept_head', $scores);
@@ -5446,6 +5453,10 @@ class PenilaianController extends Controller
                 default => 'Penilai',
             };
         });
+        });
+        } finally {
+            $signLock->release();
+        }
 
         // Clear all caches on sign
         $this->repository->clearCache('dokumen');
