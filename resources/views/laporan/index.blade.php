@@ -956,7 +956,9 @@
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Grade' : 'Semua Grade' }}</option>
                     <option value="S" {{ $filterGrade === 'S' ? 'selected' : '' }}>Grade S</option>
+                    <option value="AS" {{ $filterGrade === 'AS' ? 'selected' : '' }}>Grade AS</option>
                     <option value="A" {{ $filterGrade === 'A' ? 'selected' : '' }}>Grade A</option>
+                    <option value="B+" {{ $filterGrade === 'B+' ? 'selected' : '' }}>Grade B+</option>
                     <option value="B" {{ $filterGrade === 'B' ? 'selected' : '' }}>Grade B</option>
                     <option value="C" {{ $filterGrade === 'C' ? 'selected' : '' }}>Grade C</option>
                     <option value="K" {{ $filterGrade === 'K' ? 'selected' : '' }}>Grade K</option>
@@ -1158,11 +1160,7 @@
                         <!-- NILAI PK FOREMAN (JIKA ADA) -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_foreman'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none
-                                {{ ($row['pk_foreman'] ?? '') === 'S' ? 'bg-emerald-50 text-emerald-800 border-emerald-400' :
-                                  (($row['pk_foreman'] ?? '') === 'A' ? 'bg-sky-50 text-sky-800 border-sky-400' :
-                                  (($row['pk_foreman'] ?? '') === 'B' ? 'bg-amber-50 text-amber-800 border-amber-400' :
-                                  (($row['pk_foreman'] ?? '') === 'C' ? 'bg-slate-100 text-slate-700 border-slate-400' : 'bg-rose-50 text-rose-800 border-rose-400'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_foreman'] ?? '') }}">
                                 {{ $row['pk_foreman'] }}
                             </span>
                             @else
@@ -1175,11 +1173,7 @@
                         <!-- NILAI PK MANDIRI -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_mandiri'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none
-                                {{ ($row['pk_mandiri'] ?? '') === 'S' ? 'bg-emerald-50 text-emerald-800 border-emerald-400' :
-                                  (($row['pk_mandiri'] ?? '') === 'A' ? 'bg-sky-50 text-sky-800 border-sky-400' :
-                                  (($row['pk_mandiri'] ?? '') === 'B' ? 'bg-amber-50 text-amber-800 border-amber-400' :
-                                  (($row['pk_mandiri'] ?? '') === 'C' ? 'bg-slate-100 text-slate-700 border-slate-400' : 'bg-rose-50 text-rose-800 border-rose-400'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_mandiri'] ?? '') }}">
                                 {{ $row['pk_mandiri'] }}
                             </span>
                             @else
@@ -1192,11 +1186,7 @@
                         <!-- NILAI PK SECT -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_sect'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none
-                                {{ ($row['pk_sect'] ?? '') === 'S' ? 'bg-emerald-50 text-emerald-800 border-emerald-400' :
-                                  (($row['pk_sect'] ?? '') === 'A' ? 'bg-sky-50 text-sky-800 border-sky-400' :
-                                  (($row['pk_sect'] ?? '') === 'B' ? 'bg-amber-50 text-amber-800 border-amber-400' :
-                                  (($row['pk_sect'] ?? '') === 'C' ? 'bg-slate-100 text-slate-700 border-slate-400' : 'bg-rose-50 text-rose-800 border-rose-400'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_sect'] ?? '') }}">
                                 {{ $row['pk_sect'] }}
                             </span>
                             @else
@@ -1209,11 +1199,7 @@
                         <!-- NILAI PK DEPT -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_dept'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none
-                                {{ ($row['pk_dept'] ?? '') === 'S' ? 'bg-emerald-50 text-emerald-800 border-emerald-400' :
-                                  (($row['pk_dept'] ?? '') === 'A' ? 'bg-sky-50 text-sky-800 border-sky-400' :
-                                  (($row['pk_dept'] ?? '') === 'B' ? 'bg-amber-50 text-amber-800 border-amber-400' :
-                                  (($row['pk_dept'] ?? '') === 'C' ? 'bg-slate-100 text-slate-700 border-slate-400' : 'bg-rose-50 text-rose-800 border-rose-400'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_dept'] ?? '') }}">
                                 {{ $row['pk_dept'] }}
                             </span>
                             @else
@@ -1226,11 +1212,7 @@
                         <!-- NILAI PK DIV -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_div'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none
-                                {{ ($row['pk_div'] ?? '') === 'S' ? 'bg-emerald-50 text-emerald-800 border-emerald-400' :
-                                  (($row['pk_div'] ?? '') === 'A' ? 'bg-sky-50 text-sky-800 border-sky-400' :
-                                  (($row['pk_div'] ?? '') === 'B' ? 'bg-amber-50 text-amber-800 border-amber-400' :
-                                  (($row['pk_div'] ?? '') === 'C' ? 'bg-slate-100 text-slate-700 border-slate-400' : 'bg-rose-50 text-rose-800 border-rose-400'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-bold rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_div'] ?? '') }}">
                                 {{ $row['pk_div'] }}
                             </span>
                             @else
@@ -1243,11 +1225,7 @@
                         <!-- NILAI PK FINAL -->
                         <td class="py-2.5 px-3 border-b border-r border-slate-300 text-center whitespace-nowrap">
                             @if(($row['pk_final'] ?? '-') !== '-')
-                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-black rounded-none
-                                {{ ($row['pk_final'] ?? '') === 'S' ? 'bg-emerald-100 text-emerald-900 border-emerald-500' :
-                                  (($row['pk_final'] ?? '') === 'A' ? 'bg-sky-100 text-sky-900 border-sky-500' :
-                                  (($row['pk_final'] ?? '') === 'B' ? 'bg-amber-100 text-amber-900 border-amber-500' :
-                                  (($row['pk_final'] ?? '') === 'C' ? 'bg-slate-200 text-slate-800 border-slate-500' : 'bg-rose-100 text-rose-900 border-rose-500'))) }}">
+                            <span class="inline-block px-2 py-0.5 border text-xs font-mono font-black rounded-none {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['pk_final'] ?? '') }}">
                                 {{ $row['pk_final'] }}
                             </span>
                             @else

@@ -367,10 +367,7 @@
                             <div class="flex items-center gap-2">
                                 @if(($row['nilai_foreman'] ?? '-') !== '-')
                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                        {{ $row['nilai_foreman'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                           ($row['nilai_foreman'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                           ($row['nilai_foreman'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                           ($row['nilai_foreman'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                        {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_foreman']) }}">
                                         {{ $row['nilai_foreman'] }}
                                     </span>
                                 @else
@@ -400,10 +397,7 @@
                                 @if(($row['nilai_mandiri'] ?? '-') !== '-')
                                     <div class="inline-flex flex-col items-center">
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_mandiri'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_mandiri'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_mandiri'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_mandiri'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_mandiri']) }}">
                                             {{ $row['nilai_mandiri'] }}
                                         </span>
                                         <span class="text-[9px] text-emerald-700 font-bold mt-0.5">Mandiri</span>
@@ -415,10 +409,7 @@
                                 <div class="flex items-center gap-2 text-left">
                                     @if(($row['nilai_mandiri'] ?? '-') !== '-')
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_mandiri'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_mandiri'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_mandiri'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_mandiri'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_mandiri']) }}">
                                             {{ $row['nilai_mandiri'] }}
                                         </span>
                                     @else
@@ -448,10 +439,7 @@
                             <div class="flex items-center gap-2">
                                 @if(($row['nilai_section'] ?? '-') !== '-')
                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                        {{ $row['nilai_section'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                           ($row['nilai_section'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                           ($row['nilai_section'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                           ($row['nilai_section'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                        {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_section']) }}">
                                         {{ $row['nilai_section'] }}
                                     </span>
                                 @else
@@ -477,10 +465,7 @@
                                 @if(!empty($row['nilai_akhir']))
                                     <div class="inline-flex flex-col items-center">
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_akhir'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_akhir'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_akhir'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_akhir'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_akhir']) }}">
                                             {{ $row['nilai_akhir'] }}
                                         </span>
                                         <span class="text-[9px] text-emerald-700 font-bold mt-0.5">Dept Head</span>
@@ -492,10 +477,7 @@
                                 @if(in_array($row['status_raw'], ['menunggu_div_head', 'selesai']) || (!empty($row['has_dept_sign']) && empty($row['can_evaluate_dept'])))
                                     @if(!empty($row['nilai_akhir']))
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_akhir'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_akhir'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_akhir'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_akhir'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_akhir']) }}">
                                             {{ $row['nilai_akhir'] }}
                                         </span>
                                     @else

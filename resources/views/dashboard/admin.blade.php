@@ -518,13 +518,13 @@
                         @php
                             $t7Total = max(1, (int)($totalTargetCompany7['total'] ?? array_sum($totalTargetCompany7 ?? [])));
                             $gradeRows7 = [
-                                ['key' => 'S', 'label' => 'S (Sangat Baik)', 'pred' => 'Istimewa / Di Atas Ekspektasi', 'color' => '#10b981'],
-                                ['key' => 'AS', 'label' => 'AS (Amat Baik)', 'pred' => 'Sangat Baik / Melampaui Ekspektasi', 'color' => '#14b8a6'],
-                                ['key' => 'A', 'label' => 'A (Baik)', 'pred' => 'Memenuhi Semua Ekspektasi', 'color' => '#2563eb'],
-                                ['key' => 'B+', 'label' => 'B+ (Baik / Cukup+)', 'pred' => 'Di Atas Standar Kinerja', 'color' => '#6366f1'],
+                                ['key' => 'S', 'label' => 'S (Sangat Baik)', 'pred' => 'Istimewa / Di Atas Ekspektasi', 'color' => '#047857'],
+                                ['key' => 'AS', 'label' => 'AS (Amat Baik)', 'pred' => 'Sangat Baik / Melampaui Ekspektasi', 'color' => '#4ade80'],
+                                ['key' => 'A', 'label' => 'A (Baik)', 'pred' => 'Memenuhi Semua Ekspektasi', 'color' => '#1d4ed8'],
+                                ['key' => 'B+', 'label' => 'B+ (Baik / Cukup+)', 'pred' => 'Di Atas Standar Kinerja', 'color' => '#38bdf8'],
                                 ['key' => 'B', 'label' => 'B (Cukup)', 'pred' => 'Standar Kinerja Standar', 'color' => '#eab308'],
                                 ['key' => 'C', 'label' => 'C (Kurang)', 'pred' => 'Perlu Peningkatan Kinerja', 'color' => '#f97316'],
-                                ['key' => 'K', 'label' => 'K (Kurang Sekali)', 'pred' => 'Di Bawah Standar Minimum', 'color' => '#ef4444'],
+                                ['key' => 'K', 'label' => 'K (Kurang Sekali)', 'pred' => 'Di Bawah Standar Minimum', 'color' => '#dc2626'],
                             ];
                         @endphp
                         @foreach($gradeRows7 as $gr)
@@ -671,7 +671,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 datasets: [{
                     data: hasData ? donutData : [1, 1, 1, 1, 1, 1, 1],
                     backgroundColor: hasData 
-                        ? ['#10b981', '#14b8a6', '#2563eb', '#6366f1', '#eab308', '#f97316', '#ef4444']
+                        ? ['#047857', '#4ade80', '#1d4ed8', '#38bdf8', '#eab308', '#f97316', '#dc2626']
                         : ['#e2e8f0', '#cbd5e1', '#94a3b8', '#cbd5e1', '#64748b', '#94a3b8', '#475569'],
                     borderWidth: 0
                 }]

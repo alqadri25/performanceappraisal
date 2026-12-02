@@ -430,13 +430,13 @@
                         <tbody class="divide-y divide-slate-200 bg-white">
                             @php
                                 $divGradeRows = [
-                                    ['code' => 'S', 'label' => 'Grade S', 'badge' => 'bg-purple-100 text-purple-900 border-purple-300', 'actText' => 'text-purple-700', 'subText' => 'text-purple-900/70', 'target' => $targetS, 'all' => $actS, 'anda' => $andaS],
-                                    ['code' => 'AS', 'label' => 'Grade AS', 'badge' => 'bg-indigo-100 text-indigo-900 border-indigo-300', 'actText' => 'text-indigo-700', 'subText' => 'text-indigo-900/70', 'target' => $targetAS, 'all' => $actAS, 'anda' => $andaAS],
-                                    ['code' => 'A', 'label' => 'Grade A', 'badge' => 'bg-emerald-100 text-emerald-900 border-emerald-300', 'actText' => 'text-emerald-700', 'subText' => 'text-emerald-900/70', 'target' => $targetA, 'all' => $actA, 'anda' => $andaA],
-                                    ['code' => 'B+', 'label' => 'Grade B+', 'badge' => 'bg-teal-100 text-teal-900 border-teal-300', 'actText' => 'text-teal-700', 'subText' => 'text-teal-900/70', 'target' => $targetBPlus, 'all' => $actBPlus, 'anda' => $andaBPlus],
-                                    ['code' => 'B', 'label' => 'Grade B', 'badge' => 'bg-blue-100 text-blue-900 border-blue-300', 'actText' => 'text-blue-700', 'subText' => 'text-blue-900/70', 'target' => $targetB, 'all' => $actB, 'anda' => $andaB],
-                                    ['code' => 'C', 'label' => 'Grade C', 'badge' => 'bg-amber-100 text-amber-900 border-amber-300', 'actText' => 'text-amber-700', 'subText' => 'text-amber-900/70', 'target' => $targetC, 'all' => $actC, 'anda' => $andaC],
-                                    ['code' => 'K', 'label' => 'Grade K', 'badge' => 'bg-rose-100 text-rose-900 border-rose-300', 'actText' => 'text-rose-700', 'subText' => 'text-rose-900/70', 'target' => $targetK, 'all' => $actK, 'anda' => $andaK],
+                                    ['code' => 'S', 'label' => 'Grade S', 'badge' => 'bg-emerald-700 text-white border-emerald-800', 'actText' => 'text-emerald-800', 'subText' => 'text-emerald-900/70', 'target' => $targetS, 'all' => $actS, 'anda' => $andaS],
+                                    ['code' => 'AS', 'label' => 'Grade AS', 'badge' => 'bg-green-100 text-green-800 border-green-300', 'actText' => 'text-green-700', 'subText' => 'text-green-900/70', 'target' => $targetAS, 'all' => $actAS, 'anda' => $andaAS],
+                                    ['code' => 'A', 'label' => 'Grade A', 'badge' => 'bg-blue-700 text-white border-blue-800', 'actText' => 'text-blue-800', 'subText' => 'text-blue-900/70', 'target' => $targetA, 'all' => $actA, 'anda' => $andaA],
+                                    ['code' => 'B+', 'label' => 'Grade B+', 'badge' => 'bg-sky-100 text-sky-800 border-sky-300', 'actText' => 'text-sky-700', 'subText' => 'text-sky-900/70', 'target' => $targetBPlus, 'all' => $actBPlus, 'anda' => $andaBPlus],
+                                    ['code' => 'B', 'label' => 'Grade B', 'badge' => 'bg-yellow-100 text-yellow-800 border-yellow-300', 'actText' => 'text-yellow-700', 'subText' => 'text-yellow-900/70', 'target' => $targetB, 'all' => $actB, 'anda' => $andaB],
+                                    ['code' => 'C', 'label' => 'Grade C', 'badge' => 'bg-orange-100 text-orange-800 border-orange-300', 'actText' => 'text-orange-700', 'subText' => 'text-orange-900/70', 'target' => $targetC, 'all' => $actC, 'anda' => $andaC],
+                                    ['code' => 'K', 'label' => 'Grade K', 'badge' => 'bg-red-600 text-white border-red-700', 'actText' => 'text-red-700', 'subText' => 'text-red-900/70', 'target' => $targetK, 'all' => $actK, 'anda' => $andaK],
                                 ];
                             @endphp
                             @foreach($divGradeRows as $gr)

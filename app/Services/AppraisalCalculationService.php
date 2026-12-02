@@ -516,6 +516,33 @@ class AppraisalCalculationService
     /**
      * Convert Total Score into Musashi Grade Letter (S, AS, A, B+, B, C, K)
      */
+    public static function gradeBadgeClass(?string $grade): string
+    {
+        return match (strtoupper(trim((string)$grade))) {
+            'S'  => 'bg-emerald-700 text-white border-emerald-800',
+            'AS' => 'bg-green-100 text-green-800 border-green-300',
+            'A'  => 'bg-blue-700 text-white border-blue-800',
+            'B+' => 'bg-sky-100 text-sky-800 border-sky-300',
+            'B'  => 'bg-yellow-100 text-yellow-800 border-yellow-300',
+            'C'  => 'bg-orange-100 text-orange-800 border-orange-300',
+            'K'  => 'bg-red-600 text-white border-red-700',
+            default => 'bg-slate-100 text-slate-500 border-slate-200',
+        };
+    }
+
+    public static function gradeColors(): array
+    {
+        return [
+            'S'  => '#047857', // Hijau pekat
+            'AS' => '#4ade80', // Hijau muda
+            'A'  => '#1d4ed8', // Biru tua
+            'B+' => '#38bdf8', // Biru muda
+            'B'  => '#eab308', // Kuning
+            'C'  => '#f97316', // Agak merah (oranye-merah)
+            'K'  => '#dc2626', // Merah
+        ];
+    }
+
     public function scoreToGrade(float $score): string
     {
         // Use exact stored decimal precision without pre-rounding across boundaries

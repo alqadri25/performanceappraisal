@@ -292,10 +292,7 @@
                             <div class="flex items-center gap-2">
                                 @if($row['nilai_foreman'] !== '-')
                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                        {{ $row['nilai_foreman'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                           ($row['nilai_foreman'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                           ($row['nilai_foreman'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                           ($row['nilai_foreman'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                        {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_foreman']) }}">
                                         {{ $row['nilai_foreman'] }}
                                     </span>
                                 @else
@@ -319,10 +316,7 @@
                                 @if(!empty($row['nilai_section']) && $row['nilai_section'] !== '-')
                                     <div class="inline-flex flex-col items-center">
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_section'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_section'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_section'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_section'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_section']) }}">
                                             {{ $row['nilai_section'] }}
                                         </span>
                                         <span class="text-[9px] text-emerald-700 font-bold mt-0.5">Mandiri</span>
@@ -341,10 +335,7 @@
                                 @if(!empty($row['nilai_section']) && $row['nilai_section'] !== '-')
                                     <div class="inline-flex flex-col items-center">
                                         <span class="inline-flex items-center justify-center w-7 h-7 rounded-none font-black text-xs shadow-xs
-                                            {{ $row['nilai_section'] === 'S' ? 'bg-emerald-100 text-emerald-800' :
-                                               ($row['nilai_section'] === 'A' ? 'bg-blue-100 text-blue-800' :
-                                               ($row['nilai_section'] === 'B' ? 'bg-amber-100 text-amber-800' :
-                                               ($row['nilai_section'] === 'C' ? 'bg-orange-100 text-orange-800' : 'bg-rose-100 text-rose-800'))) }}">
+                                            {{ \App\Services\AppraisalCalculationService::gradeBadgeClass($row['nilai_section']) }}">
                                             {{ $row['nilai_section'] }}
                                         </span>
                                         <span class="text-[9px] text-emerald-700 font-bold mt-0.5">Section Head</span>
@@ -362,7 +353,9 @@
                                         class="w-20 px-2 py-1 text-xs font-bold text-center rounded-none border {{ !$canEditThisRow ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'border-slate-300 focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] bg-white shadow-xs' }}">
                                     <option value="">-</option>
                                     <option value="S" {{ $row['nilai_section'] === 'S' ? 'selected' : '' }}>S</option>
+                                    <option value="AS" {{ $row['nilai_section'] === 'AS' ? 'selected' : '' }}>AS</option>
                                     <option value="A" {{ $row['nilai_section'] === 'A' ? 'selected' : '' }}>A</option>
+                                    <option value="B+" {{ $row['nilai_section'] === 'B+' ? 'selected' : '' }}>B+</option>
                                     <option value="B" {{ $row['nilai_section'] === 'B' ? 'selected' : '' }}>B</option>
                                     <option value="C" {{ $row['nilai_section'] === 'C' ? 'selected' : '' }}>C</option>
                                     <option value="K" {{ $row['nilai_section'] === 'K' ? 'selected' : '' }}>K</option>
