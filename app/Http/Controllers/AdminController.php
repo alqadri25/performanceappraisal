@@ -4084,12 +4084,16 @@ class AdminController extends Controller
                 $hasDivValue = (!empty($divScores) && $divTotal > 0);
             }
 
-            // Aturan revisi: tombol revisi ke suatu tingkat hanya aktif jika tingkat tersebut memang ada dan telah dinilai / ditandatangani
-            $canRevisiForeman = $needsForeman && ($foremanSigned || $hasForemanValue);
-            $canRevisiSection = $needsSectionHead && ($sectionSigned || $hasSectionValue);
-            $canRevisiSecretary = $needsSecretary && ($secretarySigned || $hasSecretaryValue);
-            $canRevisiDept = $needsDeptHead && ($deptSigned || $hasDeptValue);
-            $canRevisiDiv = $needsDivHead && ($divSigned || $hasDivValue);
+            // Aturan revisi: tombol revisi ke suatu tingkat aktif jika tingkat tersebut telah dinilai/ditandatangani ATAU status dokumen sudah melewati tahap tersebut
+            $statusPassedForeman = in_array($doc->status, ['menunggu_section_head', 'menunggu_dept_head', 'menunggu_div_head', 'selesai'], true);
+            $statusPassedSection = in_array($doc->status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'], true);
+            $statusPassedDept = in_array($doc->status, ['menunggu_div_head', 'selesai'], true);
+
+            $canRevisiForeman = $needsForeman && ($foremanSigned || $hasForemanValue || (!$isGol4Up && $statusPassedForeman));
+            $canRevisiSection = $needsSectionHead && ($sectionSigned || $hasSectionValue || $statusPassedSection);
+            $canRevisiSecretary = $needsSecretary && ($secretarySigned || $hasSecretaryValue || $statusPassedDept);
+            $canRevisiDept = $needsDeptHead && ($deptSigned || $hasDeptValue || $statusPassedDept);
+            $canRevisiDiv = $needsDivHead && ($divSigned || $hasDivValue || $doc->status === 'selesai');
 
             $hasAnyRevision = $canRevisiForeman || $canRevisiSection || $canRevisiSecretary || $canRevisiDept || $canRevisiDiv;
 
@@ -4249,20 +4253,23 @@ class AdminController extends Controller
 
         // Validasi setiap target yang dipilih (memetakan slot penyimpanan aktual untuk 07-006-SH/DH/DIV/SECRETARY)
         $hasSlot = fn(string $slot): bool => in_array($slot, $scoresByLevel, true) || in_array($slot, $ttdByLevel, true);
+        $docStatusCur = (string)($dokumen->status ?? '');
 
-        if (in_array('secretary', $targetLevels) && !$hasSlot('foreman')) {
+        if (in_array('secretary', $targetLevels) && !$hasSlot('foreman') && !in_array($docStatusCur, ['menunggu_div_head', 'selesai'], true)) {
             return back()->with('error', 'Tidak dapat merevisi ke Secretary karena Secretary belum pernah mengisi penilaian untuk dokumen ini.');
         }
         if (in_array('section_head', $targetLevels)) {
-            $hasSec = $isShFormDoc ? $hasSlot('foreman') : $hasSlot('section_head');
+            $hasSec = ($isShFormDoc ? $hasSlot('foreman') : $hasSlot('section_head'))
+                || in_array($docStatusCur, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'], true);
             if (!$hasSec) {
                 return back()->with('error', 'Tidak dapat merevisi ke Section Head karena Section Head belum pernah mengisi penilaian untuk dokumen ini.');
             }
         }
         if (in_array('dept_head', $targetLevels)) {
-            $hasDept = $isDhFormDoc
+            $hasDept = ($isDhFormDoc
                 ? $hasSlot('foreman')
-                : ($isShFormDoc ? $hasSlot('section_head') : $hasSlot('dept_head'));
+                : ($isShFormDoc ? $hasSlot('section_head') : $hasSlot('dept_head')))
+                || in_array($docStatusCur, ['menunggu_div_head', 'selesai'], true);
             if (!$hasDept) {
                 return back()->with('error', 'Tidak dapat merevisi ke Department Head karena Department Head belum pernah mengisi penilaian untuk dokumen ini.');
             }
