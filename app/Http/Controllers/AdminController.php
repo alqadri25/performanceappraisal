@@ -158,10 +158,12 @@ class AdminController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        // Sinkronisasi ringan dengan Google Spreadsheet (dilewati otomatis bila ada write lokal pending atau cache 10 detik masih aktif; paksa jika ?sync=1)
+        // Render instan dari SQLite (<10ms); sync dari Google Spreadsheet hanya jika ?sync=1 atau ?refresh=1
         try {
             $forceSync = $request->boolean('sync') || $request->boolean('refresh');
-            \App\Services\GoogleSyncService::syncKaryawanAndUsersFromSpreadsheet($forceSync);
+            if ($forceSync) {
+                \App\Services\GoogleSyncService::syncKaryawanAndUsersFromSpreadsheet(true);
+            }
         } catch (\Throwable $e) {}
 
         // Baca langsung dari SQLite agar penambahan/import/edit/hapus karyawan selalu tampil instan tanpa perlu refresh manual
