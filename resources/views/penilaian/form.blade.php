@@ -1025,7 +1025,7 @@
                 <td rowspan="2" class="p-1 border-b border-slate-900 align-middle text-center bg-white">
                     <div class="flex items-center justify-center h-full min-h-[46px]">
                         @php
-                            if ($subFormVariant === 'karyawan_gol4') {
+                            if (in_array($subFormVariant, ['karyawan_gol4', 'dept_head'], true)) {
                                 $dhImg = $ttdByLevel['div_head']['ttd_base64'] ?? $ttdByLevel['div_head']['ttd_image'] ?? null;
                             } else {
                                 $dhImg = $ttdByLevel['dept_head']['ttd_base64'] ?? $ttdByLevel['dept_head']['ttd_image'] ?? null;
@@ -1033,7 +1033,7 @@
                         @endphp
                         @if(!empty($dhImg))
                             <div class="p-0.5 flex items-center justify-center w-full h-full">
-                                <img src="{{ $dhImg }}" alt="Barcode TTD {{ $subFormVariant === 'karyawan_gol4' ? 'Division Head' : ($isGol4Up ? 'Penilai Final' : 'Dept Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
+                                <img src="{{ $dhImg }}" alt="Barcode TTD {{ in_array($subFormVariant, ['karyawan_gol4', 'dept_head'], true) ? 'Division Head' : ($isGol4Up ? 'Penilai Final' : 'Dept Head') }}" class="w-full h-full max-h-[82px] max-w-[82px] object-contain mx-auto p-1">
                             </div>
                         @else
                             <span class="text-[11px] text-slate-300 italic font-medium">Belum TTD</span>
