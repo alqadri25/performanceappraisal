@@ -1020,6 +1020,8 @@ class GoogleSyncService
         Cache::put('google_local_write_pending', true, $seconds);
         Cache::forget('last_karyawan_users_mirror_sync');
         Cache::forget('last_sheet_users_pull_time');
+        Cache::forget('dashboard_targetdivision_built');
+        AppraisalCalculationService::clearFormStructureCache();
     }
 
     /**

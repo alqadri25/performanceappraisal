@@ -5,6 +5,15 @@ namespace App\Services;
 class AppraisalCalculationService
 {
     /**
+     * In-memory request cache for form structures to avoid repeated DB queries.
+     */
+    protected static array $formStructureCache = [];
+
+    public static function clearFormStructureCache(): void
+    {
+        self::$formStructureCache = [];
+    }
+    /**
      * Calculate group subtotal, averages, weighted scores, and total final score.
      */
     public function calculate(string $kodeForm, array $scores): array
@@ -63,6 +72,10 @@ class AppraisalCalculationService
      */
     public function getFormStructure(string $kodeForm): array
     {
+        if (isset(self::$formStructureCache[$kodeForm])) {
+            return self::$formStructureCache[$kodeForm];
+        }
+
         try {
             $custom = \Illuminate\Support\Facades\DB::table('pengaturan')
                 ->where('key', 'form_structure_' . $kodeForm)
@@ -70,14 +83,14 @@ class AppraisalCalculationService
             if ($custom) {
                 $decoded = json_decode($custom, true);
                 if (is_array($decoded) && !empty($decoded['groups'])) {
-                    return $decoded;
+                    return self::$formStructureCache[$kodeForm] = $decoded;
                 }
             }
         } catch (\Throwable $e) {
             // fallback to default
         }
 
-        return $this->getDefaultFormStructure($kodeForm);
+        return self::$formStructureCache[$kodeForm] = $this->getDefaultFormStructure($kodeForm);
     }
 
     public function getDefaultFormStructure(string $kodeForm): array
@@ -505,13 +518,13 @@ class AppraisalCalculationService
      */
     public function scoreToGrade(float $score): string
     {
-        $rounded = round($score, 2);
-        if ($rounded >= 4.60) return 'S';
-        if ($rounded >= 4.15) return 'AS';
-        if ($rounded >= 3.75) return 'A';
-        if ($rounded >= 3.41) return 'B+';
-        if ($rounded >= 3.00) return 'B';
-        if ($rounded >= 1.00) return 'C';
+        // Use exact stored decimal precision without pre-rounding across boundaries
+        if ($score >= 4.60) return 'S';
+        if ($score >= 4.15) return 'AS';
+        if ($score >= 3.75) return 'A';
+        if ($score >= 3.41) return 'B+';
+        if ($score >= 3.00) return 'B';
+        if ($score >= 1.00) return 'C';
         return 'K';
     }
 }

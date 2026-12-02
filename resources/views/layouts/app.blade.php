@@ -1160,7 +1160,9 @@
       setInterval(sendSessionHeartbeat, 300000);
 
       // 2. Clean Brief Loading Feedback on Native Navigation (Never gets stuck on old page!)
+      var navLoaderSafetyTimer = null;
       function showBriefNavLoader(labelText) {
+        if (navLoaderSafetyTimer) clearTimeout(navLoaderSafetyTimer);
         var bar = document.getElementById('top-nav-loader');
         if (!bar) {
           bar = document.createElement('div');
@@ -1178,9 +1180,12 @@
           if (labelEl && labelText) labelEl.textContent = labelText;
           backdrop.style.display = 'flex';
         }
+        // Safety auto-hide after 12s so slow/aborted responses never leave an infinite spinner
+        navLoaderSafetyTimer = setTimeout(hideBriefNavLoader, 12000);
       }
 
       function hideBriefNavLoader() {
+        if (navLoaderSafetyTimer) { clearTimeout(navLoaderSafetyTimer); navLoaderSafetyTimer = null; }
         var bar = document.getElementById('top-nav-loader');
         if (bar) {
           bar.style.display = 'none';
@@ -1255,6 +1260,27 @@
       }, true);
     })();
   </script>
+  @if (Auth::check())
+  <script type="speculationrules">
+    {
+      "prefetch": [
+        {
+          "source": "document",
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              { "not": { "href_matches": "/logout*" } },
+              { "not": { "href_matches": "*export*" } },
+              { "not": { "href_matches": "*pdf*" } },
+              { "not": { "href_matches": "*download*" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
+  @endif
 
 </body>
 </html>

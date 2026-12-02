@@ -161,7 +161,7 @@ class DashboardController extends Controller
         // A. FOREMAN DASHBOARD LOGIC
         // =========================================================================
         $foremanSubordinates = [];
-        $gradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $gradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $targetCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $totalDinilai = 0;
         $foremanNeedActionCount = 0;
@@ -494,8 +494,8 @@ class DashboardController extends Controller
         $sectionBawahanCount = 0;
         $rekapForeman = [];
         $sectionTargetCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
-        $foremanGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
-        $sectionGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $foremanGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $sectionGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $sectionTotalDinilai = 0;
         $foremanTotalDinilai = 0;
         $sectionTargetKjMatrix = [];
@@ -897,8 +897,8 @@ class DashboardController extends Controller
         $deptTargetKjSummary = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0];
         $deptActualKjMatrix = [];
         $deptActualKjSummary = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0];
-        $deptSectionGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
-        $deptFinalGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $deptSectionGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $deptFinalGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $rekapSection = [];
         $deptTotalKaryawan = 0;
         $deptTotalDinilai = 0;
@@ -929,7 +929,7 @@ class DashboardController extends Controller
         $deptNeedActionCount = 0;
         $deptWaitingSectionCount = 0;
         $deptForemanTotalDinilai = 0;
-        $deptForemanGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $deptForemanGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $deptSectionTotalDinilai = 0;
         $deptForemanDoneCount = 0;
         $deptSectionDoneCount = 0;
@@ -1428,9 +1428,9 @@ class DashboardController extends Controller
         $divTargetKjSummary = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0];
         $divActualKjMatrix = [];
         $divActualKjSummary = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0];
-        $divSectionGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
-        $divDeptGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
-        $divFinalGradeCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $divSectionGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $divDeptGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $divFinalGradeCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $divSectionTotalDinilai = 0;
         $divDeptTotalDinilai = 0;
         $divFinalTotalDinilai = 0;
@@ -2282,7 +2282,9 @@ class DashboardController extends Controller
         $uniqueSectionHeads = array_unique(array_filter(array_map(fn($k) => trim((string)($k['nrp_section_head'] ?? '')), $allKaryawan)));
         $totalSectionHeadCount = count($uniqueSectionHeads);
 
-        $dokumenDinilaiMap = \App\Services\GoogleSyncService::getDokumenDinilaiEvaluatedMap();
+        // Build dynamic evaluated map directly from local database (dokumen + nilai + ttd),
+        // supplemented by GoogleSyncService only if local is empty.
+        $dokumenDinilaiMap = [];
         $seenAdminNrps = [];
         $totalDinilaiCount = 0;
         foreach ($allKaryawan as $k) {
@@ -2291,9 +2293,15 @@ class DashboardController extends Controller
                 continue;
             }
             $seenAdminNrps[$nrpStr] = true;
-            if (isset($dokumenDinilaiMap[$nrpStr])) {
+            $docForNrp = $docsByNrp[$nrpStr] ?? null;
+            if ($docForNrp && $isDocEvaluated($docForNrp)) {
+                $dokumenDinilaiMap[$nrpStr] = true;
                 $totalDinilaiCount++;
             }
+        }
+        if (empty($dokumenDinilaiMap)) {
+            $dokumenDinilaiMap = \App\Services\GoogleSyncService::getDokumenDinilaiEvaluatedMap();
+            $totalDinilaiCount = count(array_intersect_key($seenAdminNrps, $dokumenDinilaiMap));
         }
         $totalKaryawanPerusahaan = count($seenAdminNrps);
         $totalBelumCount = max(0, $totalKaryawanPerusahaan - $totalDinilaiCount);
@@ -2819,7 +2827,10 @@ class DashboardController extends Controller
             'S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0, 'total' => 0,
         ];
         if ($user->isAdmin() || $user->isSuperadmin() || $user->isHr()) {
-            \App\Services\GoogleSyncService::buildTargetDivisionRows();
+            \Illuminate\Support\Facades\Cache::remember('dashboard_targetdivision_built', 300, function () {
+                \App\Services\GoogleSyncService::buildTargetDivisionRows();
+                return true;
+            });
             if (\Illuminate\Support\Facades\Schema::hasTable('targetdivision')) {
                 $adminTargetDivRows = DB::table('targetdivision')
                     ->where('divisi', '!=', 'TOTAL')
