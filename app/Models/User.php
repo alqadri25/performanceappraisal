@@ -412,7 +412,8 @@ class User extends Authenticatable
 
     public function isSectionHead(): bool
     {
-        return $this->role === 'section_head' || strcasecmp($this->role, 'section_head') === 0 || strcasecmp($this->role, 'sechead') === 0;
+        $r = strtolower(trim((string)$this->role));
+        return in_array($r, ['section_head', 'sechead', 'section', 'sect_head', 'section head'], true);
     }
 
     public function isDepartmentHead(): bool

@@ -1448,6 +1448,27 @@ class PenilaianController extends Controller
     }
 
     /**
+     * Canonical NRP comparison (handles int/string, whitespace, case, and numeric leading-zero differences).
+     */
+    public static function isSameNrp($nrpA, $nrpB): bool
+    {
+        $a = strtolower(trim((string)($nrpA ?? '')));
+        $b = strtolower(trim((string)($nrpB ?? '')));
+        if ($a === '' || $b === '') {
+            return false;
+        }
+        if ($a === $b) {
+            return true;
+        }
+        if (ctype_digit($a) && ctype_digit($b)) {
+            $trimA = ltrim($a, '0');
+            $trimB = ltrim($b, '0');
+            return ($trimA === '' ? '0' : $trimA) === ($trimB === '' ? '0' : $trimB);
+        }
+        return false;
+    }
+
+    /**
      * Check whether an employee is directly evaluated by Dept Head and Div Head only
      * (e.g. NAUFAL AQIL HIMAWAN NRP 1415, Gol 4 Non Kasie without Section Head).
      * Uses Form 07-006 with exactly 2 evaluators: Department Head and Division Head.
@@ -3261,7 +3282,7 @@ class PenilaianController extends Controller
             $k = $karyawanMap[$d['nrp']] ?? null;
             if (!$k) continue;
             if (self::canUserAccessKaryawan($user, $k)) {
-                $isSelfDoc = ($d['nrp'] === $user->nrp);
+                $isSelfDoc = self::isSameNrp($d['nrp'] ?? '', $user->nrp ?? '');
                 // Khusus Division Head: Dokumen bawahan TIDAK muncul untuk dinilai jika belum melalui Section Head dan Department Head
                 // (Hanya muncul jika status sudah 'menunggu_div_head' atau 'selesai' / 'revisi')
                 // Penilaian Mandiri Division Head ($isSelfDoc) SELALU muncul
@@ -3492,7 +3513,7 @@ class PenilaianController extends Controller
         $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && strcasecmp($karyawan['nrp_dept_head'], $user->nrp) === 0;
         $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && strcasecmp($karyawan['nrp_div_head'], $user->nrp) === 0;
 
-        $isMyDept = ($dokumen['nrp'] === $user->nrp)
+        $isMyDept = self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')
             || $user->canAccessDepartment($karyawanDept)
             || ($isSectionHeadWithoutForeman && $isDirectSubordinate)
             || $isDeptHeadSubordinate
@@ -3526,7 +3547,7 @@ class PenilaianController extends Controller
         } else {
             // 1. Foreman rules
             if ($user->isForeman() && $isMyDept) {
-                if ($dokumen['nrp'] === $user->nrp) {
+                if (self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                     // Evaluasi Mandiri Foreman (KJ <= 5 / Form 07-004): terkunci & tanpa Draft/Kirim setelah dikirim
                     if (in_array($status, ['menunggu_foreman', 'draft', 'revisi']) && empty($ttdByLevel['foreman'])) {
                         $canEditForeman = true;
@@ -3551,7 +3572,7 @@ class PenilaianController extends Controller
                     $canEditForeman = false;
                     $canSignForeman = false;
                     $canRevisi = false;
-                } elseif ($dokumen['nrp'] === $user->nrp) {
+                } elseif (self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                     // Evaluasi Mandiri Section Head pada Form 07-006 (Slot Kolom 1 / foreman)
                     if (empty($ttdByLevel['foreman'])) {
                         $canEditForeman = true;
@@ -3635,7 +3656,7 @@ class PenilaianController extends Controller
                         $canSignDeptHead = false;
                         $canRevisi = in_array($status, ['menunggu_div_head', 'selesai']);
                     }
-                } elseif ($dokumen['nrp'] === $user->nrp) {
+                } elseif (self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                     // Evaluasi Mandiri Dept Head / Secretary (Diri Sendiri) -> Mengisi Kolom 1 (Mandiri)
                     if (in_array($status, ['menunggu_dept_head', 'menunggu_secretary', 'draft', 'revisi']) && empty($ttdByLevel['foreman'])) {
                         $canEditForeman = true;
@@ -3677,7 +3698,7 @@ class PenilaianController extends Controller
             }
 
             // 4. Division Head rules
-            if (($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && ($isMyDept || $dokumen['nrp'] === $user->nrp)) {
+            if (($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && ($isMyDept || self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? ''))) {
                 $isGol4UpDoc = in_array($kodeForm, ['07-006-SH', '07-006-DH', '07-006-DIV', '07-006-KARYAWAN']);
                 $isDirectDiv = self::isDirectDivSubordinate($karyawan, $dokumen);
                 $isDirectDeptDiv = self::isDirectDeptDivSubordinate($karyawan, $dokumen);
@@ -3705,7 +3726,7 @@ class PenilaianController extends Controller
                         $canSignDivHead = false;
                         $canRevisi = ($status === 'selesai');
                     }
-                } elseif ($dokumen['nrp'] === $user->nrp) {
+                } elseif (self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                     // Evaluasi Mandiri Division Head
                     if (empty($ttdByLevel['foreman'])) {
                         $canEditDeptHead = true;
@@ -3749,7 +3770,7 @@ class PenilaianController extends Controller
                     $waitingForLevel = 'foreman';
                 }
             } elseif ($user->isDepartmentHead()) {
-                if ($dokumen['nrp'] !== $user->nrp) {
+                if (!self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                     if ($status === 'menunggu_foreman' || ($requiresForeman && in_array($status, ['menunggu_foreman', 'draft']))) {
                         $waitingForLevel = 'foreman';
                     } elseif (in_array($status, ['menunggu_section_head', 'draft'])) {
@@ -3764,7 +3785,7 @@ class PenilaianController extends Controller
                     } else {
                         $waitingForLevel = null;
                     }
-                } elseif ($dokumen['nrp'] !== $user->nrp && !in_array($status, ['menunggu_div_head', 'selesai', 'revisi'])) {
+                } elseif (!self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '') && !in_array($status, ['menunggu_div_head', 'selesai', 'revisi'])) {
                     if ($status === 'menunggu_foreman' || ($requiresForeman && in_array($status, ['menunggu_foreman', 'draft']))) {
                         $waitingForLevel = 'foreman';
                     } elseif (in_array($status, ['menunggu_section_head', 'draft'])) {
@@ -4547,16 +4568,17 @@ class PenilaianController extends Controller
         }
 
         $dept = $karyawan['departemen'] ?? ($dokumen['departemen'] ?? '');
-        $isDirectSubordinate = (!empty($karyawan['nrp_section_head']) && strcasecmp($karyawan['nrp_section_head'], $user->nrp) === 0)
+        $isSelfDoc = self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '');
+        $isDirectSubordinate = (!empty($karyawan['nrp_section_head']) && self::isSameNrp($karyawan['nrp_section_head'], $user->nrp))
             || ($user->isSectionHead() && $user->matchesSectionHeadScope($karyawan));
         $isSectionHeadWithoutForeman = $user->isSectionHead() && !$user->hasForemanSubordinates();
-        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && strcasecmp($karyawan['nrp_dept_head'], $user->nrp) === 0;
-        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && strcasecmp($karyawan['nrp_div_head'], $user->nrp) === 0;
+        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && self::isSameNrp($karyawan['nrp_dept_head'], $user->nrp);
+        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && self::isSameNrp($karyawan['nrp_div_head'], $user->nrp);
 
-        if ($dokumen['nrp'] !== $user->nrp 
-            && !$user->canAccessDepartment($dept) 
-            && !($isSectionHeadWithoutForeman && $isDirectSubordinate) 
-            && !$isDeptHeadSubordinate 
+        if (!$isSelfDoc
+            && !$user->canAccessDepartment($dept)
+            && !($isSectionHeadWithoutForeman && $isDirectSubordinate)
+            && !$isDeptHeadSubordinate
             && !$isDivHeadSubordinate
         ) {
             return false;
@@ -4622,11 +4644,15 @@ class PenilaianController extends Controller
                     return false;
                 }
             } elseif ($user->isSectionHead()) {
-                if ($isSubordinate07006) {
+                if ($isSelfDoc) {
+                    if (in_array('foreman', $signedLevels)) {
+                        return false;
+                    }
+                } elseif ($isSubordinate07006) {
                     if (in_array('section_head', $signedLevels)) {
                         return false;
                     }
-                } elseif ($dokumen['nrp'] === $user->nrp || $isGol4Up) {
+                } elseif ($isGol4Up) {
                     if (in_array('foreman', $signedLevels)) {
                         return false;
                     }
@@ -4636,12 +4662,12 @@ class PenilaianController extends Controller
                     }
                 }
             } elseif ($user->isDepartmentHead()) {
-                if ($isSubordinate07006) {
-                    if (in_array('dept_head', $signedLevels)) {
+                if ($isSelfDoc) {
+                    if (in_array('foreman', $signedLevels)) {
                         return false;
                     }
-                } elseif ($dokumen['nrp'] === $user->nrp) {
-                    if (in_array('foreman', $signedLevels)) {
+                } elseif ($isSubordinate07006) {
+                    if (in_array('dept_head', $signedLevels)) {
                         return false;
                     }
                 } elseif ($isGol4Up) {
@@ -4654,12 +4680,12 @@ class PenilaianController extends Controller
                     }
                 }
             } elseif ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
-                if ($isSubordinate07006) {
-                    if (in_array('div_head', $signedLevels) && $status === 'selesai') {
+                if ($isSelfDoc) {
+                    if (in_array('foreman', $signedLevels)) {
                         return false;
                     }
-                } elseif ($dokumen['nrp'] === $user->nrp) {
-                    if (in_array('foreman', $signedLevels)) {
+                } elseif ($isSubordinate07006) {
+                    if (in_array('div_head', $signedLevels) && $status === 'selesai') {
                         return false;
                     }
                 } else {
@@ -4672,15 +4698,15 @@ class PenilaianController extends Controller
 
         // Check Foreman: can only evaluate if employee matches Foreman scope / requires Foreman stage AND status is menunggu_foreman/draft/revisi, OR if self evaluation (KJ <= 5)
         if ($user->isForeman()) {
-            if ($isSubordinate07006) {
-                return false;
-            }
-            if ($dokumen['nrp'] === $user->nrp) {
+            if ($isSelfDoc) {
                 $hasSignedMandiri = !empty($signedLevels) && in_array('foreman', $signedLevels);
                 if ($hasSignedMandiri) {
                     return false;
                 }
                 return in_array($status, ['menunggu_foreman', 'draft', 'revisi']);
+            }
+            if ($isSubordinate07006) {
+                return false;
             }
             return ($user->matchesForemanScope($karyawan) || $hasForeman) && in_array($status, ['menunggu_foreman', 'draft', 'revisi']);
         }
@@ -4688,12 +4714,12 @@ class PenilaianController extends Controller
         // Check Section Head / Gol 4 Non Kasie
         if ($user->isSectionHead()) {
             // Evaluasi diri sendiri Section Head / Gol 4 Non Kasie
-            if ($dokumen['nrp'] === $user->nrp) {
+            if ($isSelfDoc) {
                 $hasSignedMandiri = !empty($signedLevels) && in_array('foreman', $signedLevels);
                 if (!$hasSignedMandiri) {
-                    return true;
+                    return in_array($status, ['menunggu_section_head', 'menunggu_foreman', 'menunggu_secretary', 'draft', 'revisi', 'belum_ada']);
                 }
-                return in_array($status, ['menunggu_section_head', 'menunggu_secretary', 'draft', 'revisi']);
+                return $status === 'revisi';
             }
 
             // Karyawan Gol 4 Up (Form 07-006-KARYAWAN): Section Head adalah PENILAI 1!
@@ -4734,7 +4760,7 @@ class PenilaianController extends Controller
 
         // Check Department Head / Secretary
         if ($user->isDepartmentHead()) {
-            if ($dokumen['nrp'] === $user->nrp) {
+            if ($isSelfDoc) {
                 return in_array($status, ['menunggu_dept_head', 'menunggu_secretary', 'draft', 'revisi']);
             }
             if (!in_array($status, ['menunggu_dept_head', 'revisi'])) {
@@ -4757,7 +4783,7 @@ class PenilaianController extends Controller
 
         // Check Division Head
         if ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) {
-            if ($dokumen['nrp'] === $user->nrp) {
+            if ($isSelfDoc) {
                 return true;
             }
             if (!in_array($status, ['menunggu_div_head', 'selesai', 'revisi'])) {
@@ -4789,19 +4815,22 @@ class PenilaianController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $dokumen = $this->repository->find('dokumen', 'id', $id);
+        $dokumenRow = DB::table('dokumen')->where('id', $id)->first();
+        $dokumen = $dokumenRow ? (array)$dokumenRow : $this->repository->find('dokumen', 'id', $id);
         if (!$dokumen) {
             return response()->json(['success' => false, 'message' => 'Dokumen tidak ditemukan.'], 404);
         }
 
-        $karyawan = $this->repository->find('karyawan', 'nrp', $dokumen['nrp']);
+        $karyawanRow = DB::table('karyawan')->whereRaw('LOWER(TRIM(nrp)) = ?', [strtolower(trim((string)$dokumen['nrp']))])->first();
+        $karyawan = $karyawanRow ? (array)$karyawanRow : ($this->repository->find('karyawan', 'nrp', $dokumen['nrp']) ?? []);
         $dept = $karyawan['departemen'] ?? $dokumen['departemen'] ?? '';
-        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && strcasecmp($karyawan['nrp_section_head'], $user->nrp) === 0;
+        $isSelfDoc = self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '');
+        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && self::isSameNrp($karyawan['nrp_section_head'], $user->nrp);
         $isSectionHeadWithoutForeman = $user->isSectionHead() && !$user->hasForemanSubordinates();
-        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && strcasecmp($karyawan['nrp_dept_head'], $user->nrp) === 0;
-        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && strcasecmp($karyawan['nrp_div_head'], $user->nrp) === 0;
+        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && self::isSameNrp($karyawan['nrp_dept_head'], $user->nrp);
+        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && self::isSameNrp($karyawan['nrp_div_head'], $user->nrp);
 
-        if ($dokumen['nrp'] !== $user->nrp
+        if (!$isSelfDoc
             && !$user->canAccessDepartment($dept) 
             && !$user->isSuperadmin() 
             && !($isSectionHeadWithoutForeman && $isDirectSubordinate) 
@@ -4890,19 +4919,21 @@ class PenilaianController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $dokumen = $this->repository->find('dokumen', 'id', $id);
+        $dokumenRow = DB::table('dokumen')->where('id', $id)->first();
+        $dokumen = $dokumenRow ? (array)$dokumenRow : $this->repository->find('dokumen', 'id', $id);
         if (!$dokumen) {
             abort(404);
         }
 
-        $karyawan = $this->repository->find('karyawan', 'nrp', $dokumen['nrp']);
+        $karyawanRow = DB::table('karyawan')->whereRaw('LOWER(TRIM(nrp)) = ?', [strtolower(trim((string)$dokumen['nrp']))])->first();
+        $karyawan = $karyawanRow ? (array)$karyawanRow : ($this->repository->find('karyawan', 'nrp', $dokumen['nrp']) ?? []);
         $dept = $karyawan['departemen'] ?? $dokumen['departemen'] ?? '';
-        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && strcasecmp($karyawan['nrp_section_head'], $user->nrp) === 0;
+        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && self::isSameNrp($karyawan['nrp_section_head'], $user->nrp);
         $isSectionHeadWithoutForeman = $user->isSectionHead() && !$user->hasForemanSubordinates();
-        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && strcasecmp($karyawan['nrp_dept_head'], $user->nrp) === 0;
-        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && strcasecmp($karyawan['nrp_div_head'], $user->nrp) === 0;
+        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && self::isSameNrp($karyawan['nrp_dept_head'], $user->nrp);
+        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && self::isSameNrp($karyawan['nrp_div_head'], $user->nrp);
 
-        $isSelfDoc = ($dokumen['nrp'] === $user->nrp);
+        $isSelfDoc = self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '');
         $isForemanSubordinate = $user->isForeman() && $karyawan && $user->matchesForemanScope($karyawan);
         if (!$isSelfDoc
             && !$user->canAccessDepartment($dept) 
@@ -5028,19 +5059,21 @@ class PenilaianController extends Controller
         /** @var User $user */
         $user = Auth::user();
 
-        $dokumen = $this->repository->find('dokumen', 'id', $id);
+        $dokumenRow = DB::table('dokumen')->where('id', $id)->first();
+        $dokumen = $dokumenRow ? (array)$dokumenRow : $this->repository->find('dokumen', 'id', $id);
         if (!$dokumen) {
             abort(404);
         }
 
-        $karyawan = $this->repository->find('karyawan', 'nrp', $dokumen['nrp']);
+        $karyawanRow = DB::table('karyawan')->whereRaw('LOWER(TRIM(nrp)) = ?', [strtolower(trim((string)$dokumen['nrp']))])->first();
+        $karyawan = $karyawanRow ? (array)$karyawanRow : ($this->repository->find('karyawan', 'nrp', $dokumen['nrp']) ?? []);
         $dept = $karyawan['departemen'] ?? $dokumen['departemen'] ?? '';
-        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && strcasecmp($karyawan['nrp_section_head'], $user->nrp) === 0;
+        $isDirectSubordinate = !empty($karyawan['nrp_section_head']) && self::isSameNrp($karyawan['nrp_section_head'], $user->nrp);
         $isSectionHeadWithoutForeman = $user->isSectionHead() && !$user->hasForemanSubordinates();
-        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && strcasecmp($karyawan['nrp_dept_head'], $user->nrp) === 0;
-        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && strcasecmp($karyawan['nrp_div_head'], $user->nrp) === 0;
+        $isDeptHeadSubordinate = ($user->isDepartmentHead() || in_array($user->role, ['dept_head', 'department_head'])) && !empty($karyawan['nrp_dept_head']) && self::isSameNrp($karyawan['nrp_dept_head'], $user->nrp);
+        $isDivHeadSubordinate = ($user->isDivisionHead() || in_array($user->role, ['div_head', 'division_head'])) && !empty($karyawan['nrp_div_head']) && self::isSameNrp($karyawan['nrp_div_head'], $user->nrp);
 
-        $isSelfDoc = ($dokumen['nrp'] === $user->nrp);
+        $isSelfDoc = self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '');
         $isForemanSubordinate = $user->isForeman() && $karyawan && $user->matchesForemanScope($karyawan);
         if (!$isSelfDoc
             && !$user->canAccessDepartment($dept) 
@@ -5107,7 +5140,7 @@ class PenilaianController extends Controller
         }
 
         if (!empty($scores) && is_array($scores)) {
-            $saveLevel = ($subFormVariant === 'div_head' && $dokumen['nrp'] === $user->nrp) ? 'dept_head' : $level;
+            $saveLevel = ($subFormVariant === 'div_head' && self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) ? 'dept_head' : $level;
             $this->persistScores($id, $saveLevel, $scores);
         }
 
@@ -5238,7 +5271,7 @@ class PenilaianController extends Controller
             $user->save();
         }
 
-        $signLevel = ($subFormVariant === 'div_head' && $dokumen['nrp'] === $user->nrp) ? 'foreman' : $level;
+        $signLevel = ($subFormVariant === 'div_head' && self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) ? 'foreman' : $level;
 
         // Compute Hash Snapshot (immutable integrity check)
         $snapshotPayload = json_encode([
@@ -5257,7 +5290,7 @@ class PenilaianController extends Controller
         // 4 - 9. Wrap entire persistence logic in withoutSync to eliminate all synchronous remote HTTP overhead
         \App\Repositories\SheetRepository::withoutSync(function () use ($id, $scores, $subFormVariant, $dokumen, $user, $level, $signLevel, $request, $hashSnapshot, $signaturePath, &$nextStatus, &$levelTitle) {
             // 4. Save Scores to 'nilai'
-            if ($subFormVariant === 'div_head' && $dokumen['nrp'] === $user->nrp) {
+            if ($subFormVariant === 'div_head' && self::isSameNrp($dokumen['nrp'] ?? '', $user->nrp ?? '')) {
                 $this->persistScores($id, 'dept_head', $scores);
                 $this->persistScores($id, 'foreman', $scores);
             } else {
