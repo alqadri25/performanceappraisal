@@ -1247,6 +1247,7 @@
       });
 
       document.addEventListener('submit', function(e) {
+        if (e.defaultPrevented) return;
         var form = e.target;
         if (!form || form.hasAttribute('data-no-loader')) return;
         var method = (form.getAttribute('method') || 'GET').toUpperCase();

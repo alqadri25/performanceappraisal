@@ -3221,11 +3221,12 @@ class PenilaianController extends Controller
         }
 
         // 4. Fetch Active Period & Dynamic Form Settings
-        $periode = $this->repository->find('periode', 'id', $dokumen['periode_id']) ?? [
+        $dbPeriode = DB::table('periode')->where('id', $dokumen['periode_id'])->first();
+        $periode = $dbPeriode ? (array)$dbPeriode : ($this->repository->find('periode', 'id', $dokumen['periode_id']) ?? [
             'id' => $dokumen['periode_id'],
             'tahun' => 2025,
             'status' => 'aktif'
-        ];
+        ]);
 
         $allSettings = \Illuminate\Support\Facades\DB::table('pengaturan')->pluck('value', 'key')->toArray();
         $formSettings = [
@@ -3285,16 +3286,20 @@ class PenilaianController extends Controller
         $kodeForm = $dokumen['kode_form'];
         $formStructure = $this->calcService->getFormStructure($kodeForm);
 
-        // 5. Fetch Master Aspek & Master Kriteria from repository / DB
-        $allAspek = $this->repository->where('master_aspek', ['kode_form' => $kodeForm]);
+        // 5. Fetch Master Aspek & Master Kriteria from DB first (with short cache), fallback to repository only if DB empty
+        $allAspek = Cache::remember("master_aspek_form_{$kodeForm}", 300, function () use ($kodeForm) {
+            return DB::table('master_aspek')->where('kode_form', $kodeForm)->get()->map(fn($r) => (array)$r)->toArray();
+        });
         if (empty($allAspek) || !isset($allAspek[0]['aspek_kode'])) {
-            $allAspek = DB::table('master_aspek')->where('kode_form', $kodeForm)->get()->map(fn($r) => (array)$r)->toArray();
+            $allAspek = $this->repository->where('master_aspek', ['kode_form' => $kodeForm]);
         }
         usort($allAspek, fn($a, $b) => ($a['urutan'] ?? 0) <=> ($b['urutan'] ?? 0));
 
-        $allKriteria = $this->repository->all('master_kriteria');
+        $allKriteria = Cache::remember('master_kriteria_all', 300, function () {
+            return DB::table('master_kriteria')->get()->map(fn($r) => (array)$r)->toArray();
+        });
         if (empty($allKriteria) || !isset($allKriteria[0]['aspek_kode'])) {
-            $allKriteria = DB::table('master_kriteria')->get()->map(fn($r) => (array)$r)->toArray();
+            $allKriteria = $this->repository->all('master_kriteria');
         }
         $kriteriaMap = [];
         foreach ($allKriteria as $crit) {
@@ -3308,9 +3313,9 @@ class PenilaianController extends Controller
 
         // 6. Fetch Existing Scores (nilai table) - fresh directly from DB
         $dbNilai = DB::table('nilai')->where('dokumen_id', $id)->get();
-        $existingNilai = $dbNilai->isNotEmpty() 
-            ? $dbNilai->map(fn($n) => (array)$n)->toArray() 
-            : $this->repository->where('nilai', ['dokumen_id' => $id]);
+        $existingNilai = $dbNilai->isNotEmpty()
+            ? $dbNilai->map(fn($n) => (array)$n)->toArray()
+            : (DB::table('nilai')->limit(1)->exists() ? [] : $this->repository->where('nilai', ['dokumen_id' => $id]));
         $scoresByLevel = [
             'foreman' => [],
             'section_head' => [],
@@ -3365,11 +3370,13 @@ class PenilaianController extends Controller
 
         // 8. Fetch Indikator (indikator table) - fresh directly from DB
         $dbIndikator = DB::table('indikator')->where('dokumen_id', $id)->first();
-        $indikator = $dbIndikator ? (array)$dbIndikator : ($this->repository->find('indikator', 'dokumen_id', $id) ?? [
-            'pilihan_potensi' => null,
-            'kelebihan' => '',
-            'kekurangan' => '',
-        ]);
+        $indikator = $dbIndikator
+            ? (array)$dbIndikator
+            : ((DB::table('indikator')->limit(1)->exists() ? null : $this->repository->find('indikator', 'dokumen_id', $id)) ?? [
+                'pilihan_potensi' => null,
+                'kelebihan' => '',
+                'kekurangan' => '',
+            ]);
         $commentMeta = self::enrichIndikatorComments($indikator, $dokumen, $karyawan, $user);
 
         // 8b. Clean up stale signatures if document was revised back to an earlier stage
@@ -5570,7 +5577,6 @@ class PenilaianController extends Controller
         }
 
         DB::table('dokumen')->where('id', $id)->update($docUpdates);
-        $this->repository->update('dokumen', 'id', $id, $docUpdates);
 
         // Instantly clear all cache keys
         $this->repository->clearCache('dokumen');
@@ -5582,8 +5588,8 @@ class PenilaianController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
-        // Log audit
-        $this->repository->insert('audit_log', [
+        // Log audit directly to local DB (synced asynchronously with document bundle)
+        DB::table('audit_log')->insert([
             'waktu' => now()->toDateTimeString(),
             'user_id' => $user->id,
             'aksi' => 'revisi_dokumen',
@@ -5764,12 +5770,6 @@ class PenilaianController extends Controller
             'hash_dokumen' => null,
             'updated_at' => now()->toDateTimeString(),
         ]);
-        $this->repository->update('dokumen', 'id', $id, [
-            'status' => $newStatus,
-            'docking_final' => null,
-            'hash_dokumen' => null,
-            'updated_at' => now()->toDateTimeString(),
-        ]);
 
         // Instantly clear all cache keys so the reopened document is immediately editable with zero delay!
         $this->repository->clearCache('dokumen');
@@ -5781,8 +5781,8 @@ class PenilaianController extends Controller
         Cache::forget("sheet_all_nilai");
         Cache::forget("sheet_all_indikator");
 
-        // 3. Audit Log
-        $this->repository->insert('audit_log', [
+        // 3. Audit Log directly to local DB (synced asynchronously with document bundle)
+        DB::table('audit_log')->insert([
             'waktu' => now()->toDateTimeString(),
             'user_id' => $user->id,
             'aksi' => 'buka_revisi_dokumen',
