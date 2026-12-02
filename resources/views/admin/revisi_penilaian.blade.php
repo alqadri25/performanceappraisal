@@ -101,7 +101,7 @@
                            name="search" 
                            value="{{ $search }}" 
                            placeholder="Cari nama, NRP..."
-                           onchange="this.form.submit()"
+                           oninput="clearTimeout(window._revSearchTimer); var f=this.form; window._revSearchTimer=setTimeout(function(){ f.submit(); }, 380);"
                            class="w-full text-xs font-semibold text-slate-800 border border-slate-300 hover:border-slate-400 bg-white py-2 pl-8 pr-2 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>

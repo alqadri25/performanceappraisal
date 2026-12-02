@@ -1021,6 +1021,7 @@ class GoogleSyncService
         Cache::forget('last_karyawan_users_mirror_sync');
         Cache::forget('last_sheet_users_pull_time');
         Cache::forget('dashboard_targetdivision_built');
+        Cache::forget('revisi_filter_options');
         AppraisalCalculationService::clearFormStructureCache();
     }
 

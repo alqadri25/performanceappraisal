@@ -3828,24 +3828,34 @@ class AdminController extends Controller
         $filterKj = trim((string)$request->query('kj', ''));
         $filterStatus = trim((string)$request->query('status', ''));
 
-        // Master filters data
-        $divisions = DB::table('karyawan')
-            ->whereNotNull('division')
-            ->where('division', '!=', '')
-            ->where('division', '!=', '-')
-            ->distinct()
-            ->pluck('division')
-            ->sort()
-            ->values();
-        $departments = DB::table('karyawan')->whereNotNull('departemen')->where('departemen', '!=', '')->distinct()->pluck('departemen')->sort()->values();
-        $sections = DB::table('karyawan')->whereNotNull('seksi')->where('seksi', '!=', '')->distinct()->pluck('seksi')->sort()->values();
-        $kjList = DB::table('karyawan')->whereNotNull('kj')->where('kj', '!=', '')->distinct()->pluck('kj')->sort()->values();
+        // Master filters data (cached 5m, invalidated on write)
+        $filterOpts = Cache::remember('revisi_filter_options', 300, function () {
+            $karyawanRows = DB::table('karyawan')
+                ->select('division', 'departemen', 'seksi', 'kj')
+                ->get();
+            return [
+                'divisions' => $karyawanRows->pluck('division')->filter(fn($v) => $v !== null && $v !== '' && $v !== '-')->unique()->sort()->values(),
+                'departments' => $karyawanRows->pluck('departemen')->filter(fn($v) => $v !== null && $v !== '')->unique()->sort()->values(),
+                'sections' => $karyawanRows->pluck('seksi')->filter(fn($v) => $v !== null && $v !== '')->unique()->sort()->values(),
+                'kjList' => $karyawanRows->pluck('kj')->filter(fn($v) => $v !== null && $v !== '')->unique()->sort()->values(),
+            ];
+        });
+        $divisions = $filterOpts['divisions'];
+        $departments = $filterOpts['departments'];
+        $sections = $filterOpts['sections'];
+        $kjList = $filterOpts['kjList'];
 
-        // Status counts for overview stats cards
-        $totalDokumen = DB::table('dokumen')->count();
-        $totalMenunggu = DB::table('dokumen')->where('status', 'like', 'menunggu_%')->count();
-        $totalRevisi = DB::table('dokumen')->where('status', 'revisi')->count();
-        $totalSelesai = DB::table('dokumen')->where('status', 'selesai')->count();
+        // Status counts in a single SQL query
+        $statusSummary = DB::table('dokumen')->selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN status LIKE 'menunggu_%' THEN 1 ELSE 0 END) as menunggu,
+            SUM(CASE WHEN status = 'revisi' THEN 1 ELSE 0 END) as revisi,
+            SUM(CASE WHEN status = 'selesai' THEN 1 ELSE 0 END) as selesai
+        ")->first();
+        $totalDokumen = (int)($statusSummary->total ?? 0);
+        $totalMenunggu = (int)($statusSummary->menunggu ?? 0);
+        $totalRevisi = (int)($statusSummary->revisi ?? 0);
+        $totalSelesai = (int)($statusSummary->selesai ?? 0);
 
         $query = DB::table('dokumen')
             ->join('karyawan', 'dokumen.nrp', '=', 'karyawan.nrp')
@@ -4419,13 +4429,14 @@ class AdminController extends Controller
 
             DB::table('dokumen')->where('id', $id)->update($docUpdates);
 
-            $this->repository->insert('audit_log', [
+            DB::table('audit_log')->insert([
                 'waktu' => now()->toDateTimeString(),
                 'user_id' => $user->id,
                 'aksi' => 'admin_revisi_penilaian',
                 'dokumen_id' => $id,
                 'detail' => "{$user->nama} merevisi form penilaian {$karyawan->nama_lengkap} (NRP: {$karyawan->nrp}) kembali ke {$targetLabelStr}. Alasan: {$alasan}" . ($resetNilai ? ' (Nilai di-reset)' : ' (Nilai lama disimpan sebagai draf)'),
                 'created_at' => now()->toDateTimeString(),
+                'updated_at' => now()->toDateTimeString(),
             ]);
         });
 
