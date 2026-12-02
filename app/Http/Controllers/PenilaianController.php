@@ -373,10 +373,10 @@ class PenilaianController extends Controller
                     $isForemanEmpR = (str_contains($posUpperR, 'FOREMAN') || str_contains($posUpperR, 'KETUA') || $lvlFormR === 'FOREMAN') && !str_contains($posUpperR, 'SECTION');
                     $isSectionHeadEmpR = (str_contains($posUpperR, 'SECTION') || str_contains($posUpperR, 'SECT') || str_contains($posUpperR, 'KASIE') || $lvlFormR === 'SECTION_HEAD') && !str_contains($posUpperR, 'NON KASIE');
                     $isSecretaryEmpR = str_contains($seksiUpperR, 'SECRETARY') || str_contains($posUpperR, 'SECRETARY') || in_array((string)$nrp, ['268', '1237'], true);
-                    $isDeptHeadEmpR = !$isSecretaryEmpR && ($kodeForm === '07-006-DH' || $lvlFormR === 'DEPT_HEAD' || str_contains($posUpperR, 'DEPT HEAD') || str_contains($posUpperR, 'DEPARTMENT HEAD') || str_contains($posUpperR, 'MANAGER'));
+                    $isDirectDeptDivR = self::isDirectDeptDivSubordinate($k, $doc);
+                    $isDeptHeadEmpR = !$isSecretaryEmpR && !$isDirectDeptDivR && ($kodeForm === '07-006-DH' || $lvlFormR === 'DEPT_HEAD' || str_contains($posUpperR, 'DEPT HEAD') || str_contains($posUpperR, 'DEPARTMENT HEAD') || str_contains($posUpperR, 'MANAGER'));
                     $fNrpR = $isSelf ? '' : ($k['nrp_foreman'] ?? '');
                     $hasForemanSupR = !empty($fNrpR) && trim((string)$fNrpR) !== '-' && strcasecmp(trim((string)$fNrpR), $nrp) !== 0;
-                    $isDirectDeptDivR = self::isDirectDeptDivSubordinate($k, $doc);
                     $hasMandiriWfR = $isSelf
                         || $isDeptHeadEmpR
                         || $isSecretaryEmpR
@@ -420,7 +420,12 @@ class PenilaianController extends Controller
                     } elseif ($isDirectDeptDivR) {
                         $foremanGrade = '-';
                         $sectGrade = '-';
-                        $deptGradeRow = '-';
+                        if (in_array($status, ['menunggu_div_head', 'selesai'], true) && $grade !== '-') {
+                            $deptGradeRow = $grade;
+                            $deptScoreRow = number_format((float)$score, 2);
+                        } else {
+                            $deptGradeRow = '-';
+                        }
                     } elseif ($isForemanEmpR && $empKjNumR <= 5) {
                         $foremanGrade = $mandiriGrade;
                     } elseif (!$hasForemanSupR || $isGol4UpForm || str_starts_with($kodeForm, '07-006')) {
@@ -10270,13 +10275,14 @@ class PenilaianController extends Controller
                 || in_array((string)$nrp, ['268', '1237'], true);
 
             $isDirectDivEmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
+            $isDirectDeptDivEmp = self::isDirectDeptDivSubordinate($k, $doc);
             $isDivHeadSelf = !$isSecretaryEmp && (
                 strtoupper(trim($kodeForm)) === '07-006-DIV'
                 || str_contains($jabatanUpper, 'DIVISION HEAD')
                 || str_contains($jabatanUpper, 'DIV HEAD')
             );
             $isKaryawan07006Form = ($kodeForm === '07-006-KARYAWAN');
-            $isDeptHeadSelfForm = !$isSecretaryEmp && !$isDivHeadSelf && (
+            $isDeptHeadSelfForm = !$isSecretaryEmp && !$isDivHeadSelf && !$isDirectDeptDivEmp && (
                 strtoupper(trim($kodeForm)) === '07-006-DH'
                 || str_contains($jabatanUpper, 'DEPARTMENT HEAD')
                 || str_contains($jabatanUpper, 'DEPT HEAD')
@@ -10331,7 +10337,7 @@ class PenilaianController extends Controller
                 $pkSection = '-';
             } elseif ($isSectionHeadSelfForm) {
                 $pkSection = $pkMandiri;
-            } elseif ($isGol4UpForm) {
+            } elseif ($isGol4UpForm && !$isDirectDeptDivEmp) {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
                 if (!empty($shScores) && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
                     $calcSH = $this->calcService->calculate($kodeForm, $shScores);
@@ -10339,7 +10345,7 @@ class PenilaianController extends Controller
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
                     $pkSection = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
                 }
-            } else {
+            } elseif (!$isDirectDeptDivEmp) {
                 $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
                 if (!empty($shScores) && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
                     $calcSH = $this->calcService->calculate($kodeForm, $shScores);
