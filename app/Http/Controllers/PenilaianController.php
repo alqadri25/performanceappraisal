@@ -1648,6 +1648,99 @@ class PenilaianController extends Controller
     }
 
     /**
+     * Return the list of 'nilai.level' keys that have genuinely been submitted/completed
+     * (i.e. NOT in Draft) based on the document's current workflow status and form code.
+     */
+    public static function getCompletedScoreLevels(array $dokumen, array $karyawan): array
+    {
+        if (empty($dokumen)) {
+            return [];
+        }
+        $status = $dokumen['status'] ?? 'draft';
+        if ($status === 'selesai') {
+            return ['foreman', 'section_head', 'dept_head', 'div_head'];
+        }
+        if (in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'revisi'], true)) {
+            return [];
+        }
+
+        $kodeForm = $dokumen['kode_form'] ?? self::determineKodeForm($karyawan);
+        $isGol4Up = self::isForm07006($kodeForm);
+        $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN') || self::isSubordinateForm07006($karyawan, $kodeForm);
+        $isDirectDiv = self::isDirectDivSubordinate($karyawan, $dokumen) || ($kodeForm === '07-006-DIRECT');
+        $isDirectDeptDiv = self::isDirectDeptDivSubordinate($karyawan, $dokumen);
+
+        if ($status === 'menunggu_section_head') {
+            return $isGol4Up ? [] : ['foreman'];
+        }
+
+        if ($status === 'menunggu_dept_head') {
+            if ($isDirectDeptDiv || in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY'], true)) {
+                return [];
+            }
+            if ($isKaryawan07006) {
+                return ['section_head'];
+            }
+            if ($isGol4Up) {
+                return ['foreman'];
+            }
+            return ['foreman', 'section_head'];
+        }
+
+        if ($status === 'menunggu_div_head') {
+            if ($isDirectDiv || $kodeForm === '07-006-DIV') {
+                return [];
+            }
+            if ($isDirectDeptDiv) {
+                return ['dept_head'];
+            }
+            if (in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY'], true)) {
+                return ['foreman'];
+            }
+            if ($isKaryawan07006) {
+                return ['section_head', 'dept_head'];
+            }
+            if ($isGol4Up) {
+                return ['foreman', 'section_head'];
+            }
+            return ['foreman', 'section_head', 'dept_head'];
+        }
+
+        return [];
+    }
+
+    /**
+     * Return the 'nilai.level' key belonging to the evaluator currently drafting at $dokumen['status'].
+     */
+    public static function getActiveStageScoreLevel(array $dokumen, array $karyawan): ?string
+    {
+        $status = $dokumen['status'] ?? 'draft';
+        if ($status === 'selesai' || $status === 'belum_ada') {
+            return null;
+        }
+        $kodeForm = $dokumen['kode_form'] ?? self::determineKodeForm($karyawan);
+        $isGol4Up = self::isForm07006($kodeForm);
+        $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN') || self::isSubordinateForm07006($karyawan, $kodeForm);
+        $isDirectDeptDiv = self::isDirectDeptDivSubordinate($karyawan, $dokumen);
+
+        return match ($status) {
+            'menunggu_foreman', 'draft' => 'foreman',
+            'menunggu_section_head' => ($isGol4Up && !$isKaryawan07006) ? 'foreman' : 'section_head',
+            'menunggu_dept_head' => match (true) {
+                $isKaryawan07006 || $isDirectDeptDiv || !$isGol4Up => 'dept_head',
+                in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY'], true) => 'foreman',
+                default => 'section_head',
+            },
+            'menunggu_div_head' => match (true) {
+                $kodeForm === '07-006-DIV' => 'dept_head',
+                $isGol4Up && !$isKaryawan07006 && !in_array($kodeForm, ['07-006-DH', '07-006-SECRETARY', '07-006-DIRECT'], true) => 'dept_head',
+                default => 'div_head',
+            },
+            default => null,
+        };
+    }
+
+    /**
      * Determine whether an employee/document record is exempt from target quota limits
      * because it uses Form 07-006 (Section Head / Dept Head / Division Head).
      */
@@ -3215,46 +3308,30 @@ class PenilaianController extends Controller
         $isGol4Up = self::isForm07006($kodeForm);
         $isKaryawan07006 = ($kodeForm === '07-006-KARYAWAN') || self::isSubordinateForm07006($karyawan, $kodeForm);
 
-        // STAGE ENFORCEMENT & DISPLAY SANITIZATION
-        // Jika dokumen pada status belum mencapai Dept Head / Div Head, atau jika direvisi kembali ke level bawah,
-        // nilai dan tanda tangan tingkat di atasnya WAJIB KOSONG! (Hanya berlaku jika status belum selesai)
-        $isSecHeadStage = false;
-        $isDeptHeadStage = false;
+        // STAGE ENFORCEMENT & DRAFT ISOLATION
+        // Nilai Draft pada tahap yang sedang berjalan HANYA boleh terlihat oleh penilai yang sedang bertugas mengisi tahap tersebut,
+        // TIDAK boleh bocor ke Admin, Super Admin, atasan berikutnya, atau laporan sebelum disubmit/diselesaikan.
+        $completedLevels = self::getCompletedScoreLevels($dokumen, $karyawan);
+        $isActiveStageEvaluator = $user
+            && !$user->isAdmin()
+            && !$user->isSuperadmin()
+            && !$user->isHr()
+            && $this->isUserTurnToEvaluate($user, $dokumen, $karyawan);
+        $activeDraftLevel = $isActiveStageEvaluator ? self::getActiveStageScoreLevel($dokumen, $karyawan) : null;
+
+        $isSecHeadStage = in_array($status, ['menunggu_section_head', 'menunggu_foreman', 'draft', 'revisi']);
+        $isDeptHeadStage = in_array($status, ['menunggu_dept_head', 'revisi']);
+
         if ($status !== 'selesai') {
-            // 1. Jika dokumen masih tahap Foreman / Draft:
-            if (in_array($status, ['menunggu_foreman', 'draft'])) {
-                $scoresByLevel['section_head'] = [];
-                $scoresByLevel['dept_head'] = [];
-                $scoresByLevel['div_head'] = [];
-            }
-
-            // 2. Jika dokumen pada tahap Section Head / Mandiri:
-            $isSecHeadStage = in_array($status, ['menunggu_section_head', 'menunggu_foreman', 'draft', 'revisi']);
-
-            if ($isSecHeadStage) {
-                if ($isKaryawan07006) {
-                    $scoresByLevel['dept_head'] = [];
-                    $scoresByLevel['div_head'] = [];
-                } elseif ($isGol4Up) {
-                    $scoresByLevel['section_head'] = [];
-                    $scoresByLevel['dept_head'] = [];
-                    $scoresByLevel['div_head'] = [];
-                } else {
-                    $scoresByLevel['dept_head'] = [];
-                    $scoresByLevel['div_head'] = [];
+            foreach (['foreman', 'section_head', 'dept_head', 'div_head'] as $lvlKey) {
+                if (!in_array($lvlKey, $completedLevels, true) && $lvlKey !== $activeDraftLevel) {
+                    $scoresByLevel[$lvlKey] = [];
                 }
             }
-
-            // 3. Jika dokumen pada tahap Dept Head:
-            $isDeptHeadStage = in_array($status, ['menunggu_dept_head', 'revisi']);
-
-            if ($isDeptHeadStage) {
-                if ($isKaryawan07006) {
-                    $scoresByLevel['div_head'] = [];
-                } elseif ($isGol4Up) {
-                    $scoresByLevel['dept_head'] = [];
-                    $scoresByLevel['div_head'] = [];
-                }
+            if (empty($completedLevels) && !$isActiveStageEvaluator) {
+                $dokumen['total_nilai'] = null;
+                $dokumen['grade_original'] = null;
+                $dokumen['docking_final'] = null;
             }
         }
 
@@ -4593,11 +4670,10 @@ class PenilaianController extends Controller
 
             // Karyawan Gol 4 Up (Form 07-006-KARYAWAN): Section Head adalah PENILAI 1!
             if ($isSubordinate07006) {
-                $hasShTtd = DB::table('tanda_tangan')->where('dokumen_id', $dokumen['id'] ?? 0)->where('level', 'section_head')->exists();
-                if (!$hasShTtd) {
-                    return true;
+                if (!in_array($status, ['menunggu_section_head', 'draft', 'revisi', 'belum_ada'], true)) {
+                    return false;
                 }
-                return in_array($status, ['menunggu_section_head', 'draft', 'revisi', 'belum_ada']);
+                return true;
             }
 
             // Jika bawahan adalah Section Head lain (07-006-SH), Section Head tidak menilai sesama Section Head
@@ -4618,6 +4694,14 @@ class PenilaianController extends Controller
             }
             // Ada Foreman: HANYA jika status sudah 'menunggu_section_head' atau 'revisi'
             return in_array($status, ['menunggu_section_head', 'revisi']);
+        }
+
+        // Check Secretary self-appraisal
+        if ($user->isSecretary()) {
+            if (strcasecmp($dokumen['nrp'] ?? '', $user->nrp ?? '') === 0) {
+                return in_array($status, ['menunggu_dept_head', 'menunggu_secretary', 'draft', 'revisi']);
+            }
+            return false;
         }
 
         // Check Department Head / Secretary
@@ -9785,6 +9869,15 @@ class PenilaianController extends Controller
             $cleanDockingFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') ? $doc['docking_final'] : null;
             $cleanGradeOrig = (!empty($doc['grade_original']) && $doc['grade_original'] !== '-') ? $doc['grade_original'] : null;
             $cleanDocTotal = (!empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) ? (float)$doc['total_nilai'] : null;
+            $completedLevels = $doc ? self::getCompletedScoreLevels($doc, $k) : [];
+            $docNilaiCompleted = [];
+            if ($docId && isset($nilaiByDoc[$docId])) {
+                foreach ($completedLevels as $cLvl) {
+                    if (!empty($nilaiByDoc[$docId][$cLvl])) {
+                        $docNilaiCompleted[$cLvl] = $nilaiByDoc[$docId][$cLvl];
+                    }
+                }
+            }
 
             if ($user->isForeman()) {
                 // When logged in as Foreman: ALWAYS pull the Foreman's evaluation data and scores!
@@ -9825,10 +9918,10 @@ class PenilaianController extends Controller
                     $foremanStageCounts['need_action']++;
                 }
 
-                $isDinilai = !empty($doc) && (
+                $isDinilai = !empty($doc) && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'revisi'], true) && (
                     (!empty($scores) && ($calc['grand_total'] > 0))
                     || in_array($status, ['menunggu_section_head', 'menunggu_dept_head', 'menunggu_div_head', 'selesai'])
-                    || (($doc['total_nilai'] ?? 0) > 0 && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']))
+                    || (($doc['total_nilai'] ?? 0) > 0)
                 );
 
                 $grade = '-';
@@ -9894,10 +9987,10 @@ class PenilaianController extends Controller
                     $foremanStageCounts['need_action']++;
                 }
 
-                $isDinilai = !empty($doc) && (
+                $isDinilai = !empty($doc) && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head', 'revisi'], true) && (
                     !empty($scores)
                     || in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai'])
-                    || (($doc['total_nilai'] ?? 0) > 0 && !in_array($status, ['draft', 'belum_ada', 'menunggu_section_head', 'menunggu_foreman']))
+                    || (($doc['total_nilai'] ?? 0) > 0)
                 );
 
                 $grade = '-';
@@ -9927,22 +10020,21 @@ class PenilaianController extends Controller
                 $isGol4UpForm = self::isForm07006($kodeForm);
                 $isSelf = (strcasecmp($nrp, $user->nrp) === 0);
                 $scores = [];
-                if ($docId && isset($nilaiByDoc[$docId])) {
+                if (!empty($docNilaiCompleted)) {
                     if ($filterAtasan === 'foreman') {
-                        $scores = (!empty($k['nrp_foreman']) && !$isGol4UpForm) ? ($nilaiByDoc[$docId]['foreman'] ?? []) : [];
+                        $scores = (!empty($k['nrp_foreman']) && !$isGol4UpForm) ? ($docNilaiCompleted['foreman'] ?? []) : [];
                     } else {
                         $isDivUserTmp = $user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head']);
                         $isDirectDivTmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
                         $isSystemViewerTmp = $user->isAdmin() || $user->isSuperadmin() || $user->isHr();
-                        $docNilai = $nilaiByDoc[$docId];
                         if ($isDivUserTmp || $isDirectDivTmp || $isSystemViewerTmp) {
                             $levelOrder = ['div_head', 'dept_head', 'section_head', 'foreman'];
                         } else {
                             $levelOrder = ['dept_head', 'section_head', 'foreman'];
                         }
                         foreach ($levelOrder as $lvlKey) {
-                            if (!empty($docNilai[$lvlKey])) {
-                                $scores = $docNilai[$lvlKey];
+                            if (!empty($docNilaiCompleted[$lvlKey])) {
+                                $scores = $docNilaiCompleted[$lvlKey];
                                 break;
                             }
                         }
@@ -9961,9 +10053,11 @@ class PenilaianController extends Controller
                 $isSecretaryEmp = str_contains(strtoupper((string)($k['seksi'] ?? ($k['nama_sect'] ?? ''))), 'SECRETARY') 
                     || in_array((string)$nrp, ['268', '1237']);
 
-                // Seseorang HANYA dianggap "Sudah Dinilai" jika benar-benar telah memiliki nilai/skor riil dari penilai
-                if ($isAdminOrSuperOrHr) {
-                    $isDinilai = isset($dokumenDinilaiMap[(string)$nrp]);
+                // Seseorang HANYA dianggap "Sudah Dinilai" jika benar-benar telah melewati minimal satu tahap penilaian (bukan Draft)
+                if (empty($completedLevels)) {
+                    $isDinilai = false;
+                } elseif ($isAdminOrSuperOrHr) {
+                    $isDinilai = isset($dokumenDinilaiMap[(string)$nrp]) || !empty($docNilaiCompleted) || $hasStoredScore;
                 } elseif (!$hasAnyScores) {
                     $isDinilai = false;
                 } elseif ($user->isSecretary() || $isSecretaryEmp) {
@@ -10004,7 +10098,7 @@ class PenilaianController extends Controller
                 }
 
                 $grade = '-';
-                if ($isDinilai || ($calc['grand_total'] ?? 0) > 0 || $cleanDocTotal !== null) {
+                if (!empty($completedLevels) && ($isDinilai || ($calc['grand_total'] ?? 0) > 0 || $cleanDocTotal !== null)) {
                     // Only assign a grade when there is actual score data — never fallback to 'B'
                     $hasCalcScore = ($calc['grand_total'] ?? 0) > 0;
                     if ($isSecretaryEmp) {
@@ -10031,7 +10125,7 @@ class PenilaianController extends Controller
 
                 // Populate numeric values whenever actual scores exist in nilai (or stored total_nilai when evaluated)
                 $hasManMgt = isset($calc['groups']['man_management']);
-                $hasFinalTierScores = $docId && (!empty($nilaiByDoc[$docId]['div_head']) || !empty($nilaiByDoc[$docId]['dept_head']));
+                $hasFinalTierScores = !empty($docNilaiCompleted['div_head']) || !empty($docNilaiCompleted['dept_head']);
                 $preferDocTotal = $cleanDocTotal !== null
                     && !$hasFinalTierScores
                     && in_array($status, ['menunggu_div_head', 'selesai'])
@@ -10148,11 +10242,11 @@ class PenilaianController extends Controller
             // 1. NILAI PK FOREMAN (JIKA ADA)
             $pkForeman = '-';
             if ($hasForemanStructure && !$isSecretaryEmp && !$isSectionHeadSelfForm && !$isDeptHeadSelfForm && !$isDivHeadSelf) {
-                $fScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
+                $fScores = $docNilaiCompleted['foreman'] ?? [];
                 if (!empty($fScores)) {
                     $calcFM = $this->calcService->calculate($kodeForm, $fScores);
                     $pkForeman = ($calcFM['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcFM['grand_total']) : '-';
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman'])) {
+                } elseif (in_array('foreman', $completedLevels, true)) {
                     $pkForeman = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
                 }
             }
@@ -10160,25 +10254,25 @@ class PenilaianController extends Controller
             // 1B. NILAI PK MANDIRI (Section Head, Dept Head/Manager, Division Head, Secretary)
             $pkMandiri = '-';
             if ($isDivHeadSelf) {
-                $divSelfScores = ($docId && !empty($nilaiByDoc[$docId]['dept_head']))
-                    ? $nilaiByDoc[$docId]['dept_head']
-                    : (($docId && !empty($nilaiByDoc[$docId]['foreman']))
-                        ? $nilaiByDoc[$docId]['foreman']
-                        : (($docId && !empty($nilaiByDoc[$docId]['div_head'])) ? $nilaiByDoc[$docId]['div_head'] : []));
+                $divSelfScores = !empty($docNilaiCompleted['dept_head'])
+                    ? $docNilaiCompleted['dept_head']
+                    : (!empty($docNilaiCompleted['foreman'])
+                        ? $docNilaiCompleted['foreman']
+                        : ($docNilaiCompleted['div_head'] ?? []));
                 if (!empty($divSelfScores)) {
                     $calcDivSelf = $this->calcService->calculate($kodeForm, $divSelfScores);
                     $pkMandiri = ($calcDivSelf['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcDivSelf['grand_total']) : '-';
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
+                } elseif (!empty($completedLevels) && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
                     $pkMandiri = $this->calcService->scoreToGrade((float)$doc['total_nilai']);
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
+                } elseif (!empty($completedLevels) && !empty($doc['grade_original'])) {
                     $pkMandiri = $doc['grade_original'];
                 }
             } elseif ($isSecretaryEmp || $isSectionHeadSelfForm || $isDeptHeadSelfForm) {
-                $mandiriScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
+                $mandiriScores = $docNilaiCompleted['foreman'] ?? [];
                 if (!empty($mandiriScores)) {
                     $calcMandiri = $this->calcService->calculate($kodeForm, $mandiriScores);
                     $pkMandiri = ($calcMandiri['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcMandiri['grand_total']) : '-';
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
+                } elseif (in_array('foreman', $completedLevels, true) && !empty($doc['grade_original'])) {
                     $pkMandiri = $doc['grade_original'];
                 }
             }
