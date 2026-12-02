@@ -10181,6 +10181,7 @@ class PenilaianController extends Controller
                 $hasFinalTierScores = !empty($docNilaiCompleted['div_head']) || !empty($docNilaiCompleted['dept_head']);
                 $preferDocTotal = $cleanDocTotal !== null
                     && !$hasFinalTierScores
+                    && ($isDivUserTmp || $isDirectDivTmp || $isSystemViewerTmp)
                     && in_array($status, ['menunggu_div_head', 'selesai'])
                     && ($filterAtasan !== 'foreman');
 

@@ -1906,15 +1906,29 @@ class GoogleSyncService
             } elseif ($scope === 'section_head') {
                 $isSectMandiri = ($kodeForm === '07-006-SH');
                 $passedSect = !$isSecretaryEmp && in_array($status, ['menunggu_dept_head', 'menunggu_div_head', 'selesai']);
-                $activeCalc = $calcSect ?: (($isSectMandiri || $passedSect) ? ($calcForeman ?: $calcDept) : null);
-                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedSect && $cleanTotalForScope > 0)) {
+                // Section Head only reads Section Head / Mandiri / Foreman scores — NEVER Dept Head or Div Head above it
+                $activeCalc = $isSectMandiri
+                    ? ($calcForeman ?: $calcSect)
+                    : ($calcSect ?: ($passedSect ? $calcForeman : null));
+                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedSect && !$calcDept && !$calcDiv && $cleanTotalForScope > 0)) {
                     continue;
                 }
             } elseif ($scope === 'department_head') {
                 $isDeptMandiri = ($kodeForm === '07-006-DH');
                 $passedDept = !$isSecretaryEmp && in_array($status, ['menunggu_div_head', 'selesai']);
-                $activeCalc = $calcDept ?: ($isDeptMandiri ? $calcForeman : ($passedDept ? ($calcSect ?: $calcForeman) : null));
-                if ((!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) && !($passedDept && $cleanTotalForScope > 0)) {
+                // Department Head reads own/Dept Head score if evaluated; otherwise falls back DOWNWARD to Section Head / Foreman — NEVER upward to Div Head
+                if ($isDeptMandiri) {
+                    $activeCalc = $calcForeman;
+                } elseif ($kodeForm === '07-006-SH') {
+                    $activeCalc = $passedDept
+                        ? ($calcDept ?: ($calcSect ?: $calcForeman))
+                        : ($calcForeman ?: $calcSect);
+                } else {
+                    $activeCalc = $passedDept
+                        ? ($calcDept ?: ($calcSect ?: $calcForeman))
+                        : ($calcSect ?: $calcForeman);
+                }
+                if (!$activeCalc || ($activeCalc['grand_total'] ?? 0) <= 0) {
                     continue;
                 }
             } elseif ($scope === 'division_head') {
@@ -1950,7 +1964,7 @@ class GoogleSyncService
             $hasFinalTierScores = !empty($scoresDiv) || !empty($scoresDept);
             $preferDocTotal = $cleanTotalNilai > 0
                 && !$hasFinalTierScores
-                && in_array($scope, [null, 'department_head', 'division_head'], true)
+                && in_array($scope, [null, 'division_head'], true)
                 && in_array($status, ['menunggu_div_head', 'selesai']);
 
             $calcTotal = $hasCalcScore ? (float)$activeCalc['grand_total'] : 0.0;
