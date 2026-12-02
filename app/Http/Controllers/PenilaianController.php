@@ -1722,7 +1722,7 @@ class PenilaianController extends Controller
                 return ['section_head', 'dept_head'];
             }
             if ($isGol4Up) {
-                return ['foreman', 'section_head'];
+                return ['foreman', 'section_head', 'dept_head'];
             }
             return ['foreman', 'section_head', 'dept_head'];
         }
@@ -10365,7 +10365,9 @@ class PenilaianController extends Controller
             } elseif ($isDeptHeadSelfForm) {
                 $pkDept = $pkMandiri;
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $dhSlotLevel = $isSectionHeadSelfForm ? 'section_head' : 'dept_head';
+                $dhSlotLevel = $isSectionHeadSelfForm
+                    ? (($docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? 'dept_head' : 'section_head')
+                    : 'dept_head';
                 $dhScores = ($docId && isset($nilaiByDoc[$docId][$dhSlotLevel])) ? $nilaiByDoc[$docId][$dhSlotLevel] : [];
                 if (!empty($dhScores)) {
                     $calcDH = $this->calcService->calculate($kodeForm, $dhScores);
