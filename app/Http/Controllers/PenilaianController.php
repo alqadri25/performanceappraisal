@@ -2816,8 +2816,8 @@ class PenilaianController extends Controller
             $dbTtdByLevel[$t['level']] = $t;
         }
 
-        // 2. Check SheetRepository if table was empty
-        if (empty($dbTtdByLevel)) {
+        // 2. Check SheetRepository only if local tanda_tangan table is completely unpopulated
+        if (empty($dbTtdByLevel) && !DB::table('tanda_tangan')->limit(1)->exists()) {
             try {
                 $sheetTtd = $this->repository->all('tanda_tangan');
                 foreach ($sheetTtd as $st) {
@@ -3252,7 +3252,9 @@ class PenilaianController extends Controller
             'status' => 'aktif'
         ]);
 
-        $allSettings = \Illuminate\Support\Facades\DB::table('pengaturan')->pluck('value', 'key')->toArray();
+        $allSettings = Cache::remember('pengaturan_kv_all', 60, function () {
+            return \Illuminate\Support\Facades\DB::table('pengaturan')->pluck('value', 'key')->toArray();
+        });
         $formSettings = [
             'tahun_penilaian' => $allSettings['tahun_penilaian'] ?? ($periode['tahun'] ?? 2025),
             'periode_penilaian' => $allSettings['periode_penilaian'] ?? 'Jan - Des',
@@ -3272,9 +3274,9 @@ class PenilaianController extends Controller
             'judul_kekurangan' => $allSettings['judul_kekurangan'] ?? 'KEKURANGAN KARYAWAN',
         ];
 
-        // Fetch accessible documents list for instant NRP switching in UI (always direct DB query to avoid stale cache)
-        $allDocs = DB::table('dokumen')->get()->map(fn($r) => (array)$r)->toArray();
-        $allKaryawan = DB::table('karyawan')->get()->map(fn($r) => (array)$r)->toArray();
+        // Fetch accessible documents list for instant NRP switching in UI (selective columns, direct DB query)
+        $allDocs = DB::table('dokumen')->select('id', 'nrp', 'kode_form', 'status')->get()->map(fn($r) => (array)$r)->toArray();
+        $allKaryawan = DB::table('karyawan')->select('nrp', 'nama_lengkap', 'jabatan', 'level_form', 'departemen', 'division', 'seksi', 'nama_sect', 'nrp_foreman', 'nrp_section_head', 'nrp_dept_head', 'nrp_div_head', 'keterangan')->get()->map(fn($r) => (array)$r)->toArray();
         $karyawanMap = [];
         foreach ($allKaryawan as $k) {
             $karyawanMap[$k['nrp']] = $k;
@@ -3825,17 +3827,18 @@ class PenilaianController extends Controller
             }
         }
 
-        // Musashi Official Logo base64
-        $logoPath = file_exists(public_path('logomusashi.png')) 
-            ? public_path('logomusashi.png') 
-            : (file_exists(base_path('logomusashi.png')) 
-                ? base_path('logomusashi.png') 
-                : (file_exists(public_path('musashi.png')) ? public_path('musashi.png') : base_path('musashi.png')));
-        $musashiLogoBase64 = null;
-        if (file_exists($logoPath)) {
-            $logoContent = file_get_contents($logoPath);
-            $musashiLogoBase64 = 'data:image/png;base64,' . base64_encode($logoContent);
-        }
+        // Musashi Official Logo base64 (cached 24h)
+        $musashiLogoBase64 = Cache::remember('musashi_logo_base64', 86400, function () {
+            $logoPath = file_exists(public_path('logomusashi.png'))
+                ? public_path('logomusashi.png')
+                : (file_exists(base_path('logomusashi.png'))
+                    ? base_path('logomusashi.png')
+                    : (file_exists(public_path('musashi.png')) ? public_path('musashi.png') : base_path('musashi.png')));
+            if (file_exists($logoPath)) {
+                return 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
+            }
+            return null;
+        });
 
         $rolePrefix = $roleSlug;
         $roleFormUrlBase = url("/penilaian/{$roleSlug}/dokumen");
@@ -6413,7 +6416,9 @@ class PenilaianController extends Controller
         if (isset($sharedAssets['formSettings'])) {
             $formSettings = $sharedAssets['formSettings'];
         } else {
-            $allSettings = \Illuminate\Support\Facades\DB::table('pengaturan')->pluck('value', 'key')->toArray();
+            $allSettings = Cache::remember('pengaturan_kv_all', 60, function () {
+            return \Illuminate\Support\Facades\DB::table('pengaturan')->pluck('value', 'key')->toArray();
+        });
             $formSettings = [
                 'tahun_penilaian' => $allSettings['tahun_penilaian'] ?? ($periode['tahun'] ?? 2025),
                 'periode_penilaian' => $allSettings['periode_penilaian'] ?? 'Jan - Des',

@@ -1022,6 +1022,7 @@ class GoogleSyncService
         Cache::forget('last_sheet_users_pull_time');
         Cache::forget('dashboard_targetdivision_built');
         Cache::forget('revisi_filter_options');
+        Cache::forget('pengaturan_kv_all');
         AppraisalCalculationService::clearFormStructureCache();
     }
 
@@ -2767,12 +2768,20 @@ class GoogleSyncService
             return;
         }
         try {
-            // Fast local-first on persistent servers; on serverless (ephemeral container SQLite),
-            // pull once per container boot/TTL so newer Google Sheets state is reconciled on refresh.
-            if (!self::isServerless()
-                && Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
+            if (Schema::hasTable('karyawan') && Schema::hasTable('dokumen')
                 && DB::table('karyawan')->exists() && DB::table('dokumen')->exists()) {
                 Cache::put('last_google_operational_sync', true, 300);
+                // On serverless (ephemeral container SQLite), reconcile in defer() AFTER sending the HTTP response
+                // so GET/refresh is instant (0ms Google blocking) while still syncing container state in background.
+                if (self::isServerless() && function_exists('defer')) {
+                    defer(function () {
+                        try {
+                            self::syncOperationalTablesFromGoogle(true);
+                        } catch (\Throwable $e) {
+                            Log::info('Deferred serverless operational sync notice: ' . $e->getMessage());
+                        }
+                    });
+                }
                 return;
             }
             self::syncOperationalTablesFromGoogle(false);
