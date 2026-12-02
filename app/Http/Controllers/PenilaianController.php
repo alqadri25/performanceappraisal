@@ -2888,6 +2888,7 @@ class PenilaianController extends Controller
     {
         /** @var User $user */
         $user = Auth::user();
+        \App\Services\GoogleSyncService::syncOperationalIfStale();
 
         if (!$roleSlug) {
             if ($user->isSecretary()) {
