@@ -828,17 +828,18 @@
     @endphp
     <!-- Filter Bar Card (Terpadu, Desain Siku Tegas Rounded-None, Sejajar Satu Baris) -->
     <div class="bg-white rounded-none border border-slate-300 p-3 sm:p-4 shadow-sm overflow-x-auto">
-        <form method="GET" action="{{ route('laporan.index') }}" class="flex flex-nowrap items-end gap-2.5 min-w-max">
+        <form id="laporan-filter-form" method="GET" action="{{ route('laporan.index') }}" class="flex flex-nowrap items-end gap-2.5 min-w-max">
             <span class="sr-only">Indikator Unit / Seksi</span>
             
             <!-- Filter Search NRP / Nama -->
             <div class="w-56 sm:w-64 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Cari NRP / Nama</label>
                 <div class="relative">
-                    <input type="text"
+                    <input id="laporan-search-input"
+                           type="text"
                            name="q"
                            value="{{ $search }}"
-                           onchange="this.form.submit();"
+                           oninput="window.laporanDebouncedFilter && window.laporanDebouncedFilter();"
                            placeholder="Ketik NRP atau nama karyawan..."
                            class="w-full text-xs font-semibold text-slate-800 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 pl-8 pr-3 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -867,7 +868,7 @@
             <div class="w-full sm:w-40 lg:w-44 shrink-0">
                 <label class="block text-[10px] font-black text-slate-600 uppercase tracking-wider mb-1">Division</label>
                 <select name="division"
-                        onchange="if(this.form.departemen) this.form.departemen.value=''; this.form.submit();"
+                        onchange="if(this.form.departemen) this.form.departemen.value=''; if(this.form.seksi) this.form.seksi.value=''; this.form.submit();"
                         class="w-full text-xs font-semibold text-slate-700 rounded-none border border-slate-300 hover:border-slate-400 bg-white py-2 px-2.5 focus:outline-none focus:border-[#92302e] focus:ring-1 focus:ring-[#92302e] transition shadow-xs">
                     <option value="">{{ $hideSemuaLaporan ? 'Division' : 'Semua Division' }}</option>
                     @foreach($distinctDivisions ?? [] as $divItem)
@@ -971,7 +972,9 @@
             <!-- Tombol Aksi Reset -->
             <div class="shrink-0 flex items-center gap-2">
                 @if($search || $filterJabatan || $filterKj || $filterGrade || (($isForeman || $isSectionHead) && ($filterBagian ?? '')) || (!$isForeman && !$isSectionHead && ($filterAtasan || ($filterDivision ?? '') || $filterDept || ($filterBagian ?? '') || $filterSeksi)))
-                <a href="{{ route('laporan.index') }}"
+                <a id="laporan-reset-btn"
+                   href="{{ route('laporan.index') }}"
+                   onclick="if(window.laporanResetFilters){ event.preventDefault(); window.laporanResetFilters(); }"
                    class="px-3.5 py-2 rounded-none border border-rose-300 bg-rose-50 hover:bg-rose-100 text-[#92302e] text-xs font-bold transition whitespace-nowrap flex items-center gap-1 shadow-2xs">
                     <span>✕</span> Reset
                 </a>
@@ -1677,6 +1680,55 @@ window.laporanExportModal = function () {
         },
     };
 };
+</script>
+<script>
+// Debounced search & AbortController filter submission for Laporan
+(function() {
+    var filterAbort = null;
+    var debounceTimer = null;
+
+    window.laporanDebouncedFilter = function() {
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(function() {
+            var form = document.getElementById('laporan-filter-form');
+            if (form) window.laporanSubmitFilter(form);
+        }, 380);
+    };
+
+    window.laporanResetFilters = function() {
+        var form = document.getElementById('laporan-filter-form');
+        if (form) {
+            form.querySelectorAll('input[type="text"], select').forEach(function(el) {
+                el.value = '';
+            });
+        }
+        window.location.href = '{{ route("laporan.index") }}';
+    };
+
+    window.laporanSubmitFilter = function(form) {
+        if (!form) return;
+        if (filterAbort) {
+            try { filterAbort.abort(); } catch (e) {}
+        }
+        filterAbort = new AbortController();
+        var params = new URLSearchParams(new FormData(form));
+        // Strip empty parameters cleanly
+        Array.from(params.keys()).forEach(function(k) {
+            if (!params.get(k)) params.delete(k);
+        });
+        var qs = params.toString();
+        var targetUrl = form.action + (qs ? ('?' + qs) : '');
+        window.location.href = targetUrl;
+    };
+
+    var filterForm = document.getElementById('laporan-filter-form');
+    if (filterForm) {
+        filterForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            window.laporanSubmitFilter(filterForm);
+        });
+    }
+})();
 </script>
 
 <!-- Print Stylesheet -->

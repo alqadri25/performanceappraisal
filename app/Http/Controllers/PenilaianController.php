@@ -9584,10 +9584,10 @@ class PenilaianController extends Controller
         $filterBagian = trim($request->input('bagian', $request->input('nama_bagian', '')) ?? '');
         $filterDivision = trim($request->input('division', '') ?? '');
 
-        // Department filter parameter handling
-        if ($request->has('departemen')) {
-            $rawDept = $request->input('departemen');
-            $filterDept = ($rawDept === null || $rawDept === '' || strtoupper($rawDept) === 'SEMUA') ? '' : trim($rawDept);
+        // Department filter parameter handling (supports both 'departemen' and 'dept')
+        if ($request->has('departemen') || $request->has('dept')) {
+            $rawDept = $request->input('departemen', $request->input('dept'));
+            $filterDept = ($rawDept === null || $rawDept === '' || strtoupper(trim((string)$rawDept)) === 'SEMUA') ? '' : trim((string)$rawDept);
         } else {
             if ($user->isAdmin() || $user->isSuperadmin() || $user->isHr() || $user->isDivisionHead() || $user->isSecretary() || in_array($user->role, ['div_head', 'division_head'])) {
                 $filterDept = '';

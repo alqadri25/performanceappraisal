@@ -1018,6 +1018,23 @@
           <span id="nav-loading-label" class="text-xs font-extrabold tracking-wide text-slate-800 uppercase">Memuat halaman...</span>
         </div>
       </div>
+
+      <!-- Centralized Server / Network Error Modal (500, 502, 503, 504, Timeout, Network Error) -->
+      <div id="pa-refresh-error-modal" style="display:none;" class="fixed inset-0 z-[100000] bg-slate-900/50 backdrop-blur-[2px] items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="pa-refresh-title">
+        <div class="max-w-md w-full bg-white border-2 border-[#92302e] shadow-2xl p-6 text-center rounded-none">
+          <div class="w-12 h-12 mx-auto mb-3 bg-rose-50 border-2 border-[#92302e] flex items-center justify-center text-[#92302e]">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+            </svg>
+          </div>
+          <h3 id="pa-refresh-title" class="text-base font-black tracking-wide text-[#92302e] uppercase">TOLONG LAKUKAN REFRESH ULANG</h3>
+          <p id="pa-refresh-msg" class="text-xs sm:text-sm text-slate-600 font-medium mt-2 leading-relaxed">Terjadi gangguan sementara pada server atau koneksi jaringan. Silakan tekan tombol Refresh Ulang di bawah ini.</p>
+          <div class="mt-5 flex items-center justify-center gap-2.5">
+            <button type="button" onclick="window.location.reload();" class="px-5 py-2.5 bg-[#92302e] hover:bg-[#7a2523] text-white text-xs font-black uppercase tracking-wider shadow-sm cursor-pointer transition">REFRESH ULANG</button>
+            <button type="button" onclick="window.paHideRefreshModal();" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-bold uppercase tracking-wider cursor-pointer transition">Tutup</button>
+          </div>
+        </div>
+      </div>
       <div class="w-full max-w-[1920px] 2xl:max-w-[2400px] mx-auto">
         <!-- Global Pop-up Notification Toast (Auto-dismiss 4-5s, no double, crisp Musashi styling) -->
     <div class="fixed top-5 right-5 z-50 flex flex-col gap-3 max-w-md w-full px-4 sm:px-0 pointer-events-none" aria-live="polite">
@@ -1233,13 +1250,59 @@
         var form = e.target;
         if (!form || form.hasAttribute('data-no-loader')) return;
         var method = (form.getAttribute('method') || 'GET').toUpperCase();
-        if (method === 'GET' || method === 'POST') {
-          if (method === 'POST') {
-            try { sessionStorage.setItem('pa_dirty', '1'); } catch (err) {}
+        if (method === 'POST') {
+          if (form.dataset.submitting === '1') {
+            e.preventDefault();
+            return;
           }
+          form.dataset.submitting = '1';
+          setTimeout(function() { if (form) delete form.dataset.submitting; }, 8000);
+          try { sessionStorage.setItem('pa_dirty', '1'); } catch (err) {}
+        }
+        if (method === 'GET' || method === 'POST') {
           showBriefNavLoader(method === 'POST' ? 'Menyimpan & memuat data...' : 'Memuat data...');
         }
       });
+
+      // Global Centralized Refresh Modal & Fetch Interceptor (500/502/503/504, timeout, network error)
+      window.paShowRefreshModal = function(title, msg) {
+        hideBriefNavLoader();
+        var modal = document.getElementById('pa-refresh-error-modal');
+        if (!modal) return;
+        var tEl = document.getElementById('pa-refresh-title');
+        var mEl = document.getElementById('pa-refresh-msg');
+        if (tEl) tEl.textContent = title || 'TOLONG LAKUKAN REFRESH ULANG';
+        if (mEl) mEl.textContent = msg || 'Terjadi gangguan sementara pada server atau koneksi jaringan. Silakan tekan tombol Refresh Ulang.';
+        modal.style.display = 'flex';
+      };
+      window.paHideRefreshModal = function() {
+        var modal = document.getElementById('pa-refresh-error-modal');
+        if (modal) modal.style.display = 'none';
+      };
+
+      if (typeof window.fetch === 'function') {
+        var origFetch = window.fetch.bind(window);
+        window.fetch = function(input, init) {
+          var urlStr = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+          var isKeepalive = urlStr.indexOf('/session-keepalive') !== -1;
+          return origFetch(input, init).then(function(resp) {
+            if (!isKeepalive && [500, 502, 503, 504].indexOf(resp.status) !== -1) {
+              console.error('[PA Fetch Error]', resp.status, urlStr);
+              window.paShowRefreshModal('TOLONG LAKUKAN REFRESH ULANG', 'Terjadi gangguan sementara pada server (kode ' + resp.status + '). Silakan tekan tombol Refresh Ulang.');
+            }
+            return resp;
+          }).catch(function(err) {
+            if (err && err.name === 'AbortError') {
+              throw err;
+            }
+            if (!isKeepalive) {
+              console.error('[PA Network Error]', urlStr, err);
+              window.paShowRefreshModal('TOLONG LAKUKAN REFRESH ULANG', 'Koneksi ke server terputus atau waktu tunggu habis. Silakan tekan tombol Refresh Ulang.');
+            }
+            throw err;
+          });
+        };
+      }
 
       // 3. Lightweight hover prefetching for internal sidebar/menu links (zero UI/DOM impact)
       var prefetchedUrls = Object.create(null);
