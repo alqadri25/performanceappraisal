@@ -1464,7 +1464,7 @@ class GoogleSyncService
         ];
 
         try {
-            $response = Http::timeout(10)->withoutVerifying()->post($appscriptUrl, $payload);
+            $response = Http::timeout(25)->withoutVerifying()->post($appscriptUrl, $payload);
             if ($response->successful()) {
                 $body = $response->json();
                 if (isset($body['status']) && $body['status'] === 'success') {
