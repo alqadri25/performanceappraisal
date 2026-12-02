@@ -10093,10 +10093,10 @@ class PenilaianController extends Controller
                 if (!empty($divSelfScores)) {
                     $calcDivSelf = $this->calcService->calculate($kodeForm, $divSelfScores);
                     $pkMandiri = ($calcDivSelf['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcDivSelf['grand_total']) : '-';
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
-                    $pkMandiri = $doc['grade_original'];
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
                     $pkMandiri = $this->calcService->scoreToGrade((float)$doc['total_nilai']);
+                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
+                    $pkMandiri = $doc['grade_original'];
                 }
             } elseif ($isSecretaryEmp || $isSectionHeadSelfForm || $isDeptHeadSelfForm) {
                 $mandiriScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
@@ -10201,9 +10201,7 @@ class PenilaianController extends Controller
             } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
                 $pkFinal = $pkDept;
             } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
-                $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
-                    ? $doc['docking_final']
-                    : $pkDiv;
+                $pkFinal = $pkDiv;
             } elseif ($status === 'selesai') {
                 $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
                     ? $doc['docking_final']
