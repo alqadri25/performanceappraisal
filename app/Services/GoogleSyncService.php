@@ -1475,8 +1475,8 @@ class GoogleSyncService
                     return ['success' => true, 'data' => $body];
                 }
                 if (isset($body['status']) && $body['status'] === 'unknown_action') {
-                    Log::warning("Apps Script does not support upsert_document_bundle yet for doc {$dokumenId}.");
-                    return ['success' => false, 'message' => 'unknown_action'];
+                    Log::warning("Apps Script does not support upsert_document_bundle yet for doc {$dokumenId}, falling back to operational syncTables.");
+                    return self::syncTables(['dokumen', 'nilai', 'tanda_tangan', 'indikator', 'audit_log'], false);
                 }
             }
             return ['success' => false, 'status' => $response->status()];
@@ -1487,7 +1487,8 @@ class GoogleSyncService
     }
 
     /**
-     * Non-blocking single-document sync dispatcher.
+     * Scoped single-document sync dispatcher.
+     * On serverless (Vercel), runs synchronously (fast ~1-2s single-doc payload) so Lambda does not freeze before persistence.
      */
     public static function syncDocumentBundleAsync(int $dokumenId, bool $includeDokumenDinilaiRow = true): void
     {
@@ -1500,7 +1501,7 @@ class GoogleSyncService
             }
         };
 
-        if (function_exists('defer')) {
+        if (!self::isServerless() && function_exists('defer')) {
             defer($run);
         } else {
             $run();
