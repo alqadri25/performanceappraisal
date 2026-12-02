@@ -418,7 +418,8 @@ class User extends Authenticatable
 
     public function isDepartmentHead(): bool
     {
-        return $this->role === 'department_head';
+        $r = strtolower(trim((string)$this->role));
+        return in_array($r, ['department_head', 'dept_head'], true);
     }
 
     public function isSecretary(): bool
@@ -444,7 +445,8 @@ class User extends Authenticatable
 
     public function isDivisionHead(): bool
     {
-        return $this->role === 'division_head';
+        $r = strtolower(trim((string)$this->role));
+        return in_array($r, ['division_head', 'div_head'], true);
     }
 
     public function isGol4NonKasie(): bool

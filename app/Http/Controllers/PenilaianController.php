@@ -3411,7 +3411,10 @@ class PenilaianController extends Controller
         } elseif ($status === 'menunggu_section_head') {
             DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', ['section_head', 'dept_head', 'div_head'])->delete();
         } elseif ($status === 'menunggu_dept_head') {
-            DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', ['dept_head', 'div_head'])->delete();
+            $staleLevelsDh = ($isGol4Up && !$isKaryawan07006)
+                ? ['section_head', 'dept_head', 'div_head', 'division_head']
+                : ['dept_head', 'div_head', 'division_head'];
+            DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', $staleLevelsDh)->delete();
         } elseif ($status === 'menunggu_div_head') {
             DB::table('tanda_tangan')->where('dokumen_id', $id)->whereIn('level', ['div_head', 'division_head'])->delete();
         } elseif ($status === 'revisi') {
@@ -4556,11 +4559,10 @@ class PenilaianController extends Controller
         }
 
         return DB::table('tanda_tangan')
-            ->join('app_users', 'tanda_tangan.user_id', '=', 'app_users.id')
-            ->where('tanda_tangan.dokumen_id', $dokumenId)
-            ->whereNotNull('tanda_tangan.ttd_image')
-            ->where('tanda_tangan.ttd_image', '!=', '')
-            ->pluck('tanda_tangan.level')
+            ->where('dokumen_id', $dokumenId)
+            ->whereNotNull('ttd_image')
+            ->where('ttd_image', '!=', '')
+            ->pluck('level')
             ->toArray();
     }
 

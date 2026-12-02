@@ -3012,12 +3012,14 @@ class GoogleSyncService
                 }
 
                 // 4. Sync tanda_tangan (digital signatures from Google Sheets)
-                if (!empty($data['tanda_tangan']) && is_array($data['tanda_tangan'])) {
+                if (array_key_exists('tanda_tangan', $data) && is_array($data['tanda_tangan'])) {
                     DB::transaction(function () use ($data) {
+                        $sheetTtdKeys = [];
                         foreach ($data['tanda_tangan'] as $t) {
                             $docId = (int)($t['dokumen_id'] ?? 0);
-                            $lvl = $t['level'] ?? null;
+                            $lvl = isset($t['level']) ? trim((string)$t['level']) : null;
                             if (!$docId || !$lvl) continue;
+                            $sheetTtdKeys[$docId . '|' . $lvl] = true;
 
                             $signNrp = !empty($t['nrp']) ? trim((string)$t['nrp']) : null;
                             $signNama = !empty($t['nama']) ? trim((string)$t['nama']) : null;
@@ -3055,6 +3057,23 @@ class GoogleSyncService
                                     'created_at' => $t['created_at'] ?? now()->toDateTimeString(),
                                 ]
                             );
+                        }
+
+                        // Prune stale local signatures that were invalidated/deleted in Google Sheets (e.g. after Admin revisi)
+                        if (!empty($sheetTtdKeys)) {
+                            $localTtds = DB::table('tanda_tangan')->select('id', 'dokumen_id', 'level')->get();
+                            $toDeleteIds = [];
+                            foreach ($localTtds as $lt) {
+                                $k = ((int)$lt->dokumen_id) . '|' . trim((string)$lt->level);
+                                if (!isset($sheetTtdKeys[$k])) {
+                                    $toDeleteIds[] = $lt->id;
+                                }
+                            }
+                            if (!empty($toDeleteIds)) {
+                                foreach (array_chunk($toDeleteIds, 200) as $chunk) {
+                                    DB::table('tanda_tangan')->whereIn('id', $chunk)->delete();
+                                }
+                            }
                         }
                     });
                 }
