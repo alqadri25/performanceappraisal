@@ -1979,19 +1979,19 @@ class GoogleSyncService
             $scale = ($preferDocTotal && $calcTotal > 0 && abs($cleanTotalNilai - $calcTotal) > 0.02) ? ($cleanTotalNilai / $calcTotal) : 1.0;
 
             $hasilKerja = ($hasCalcScore && isset($activeCalc['groups']['hasil_kerja']))
-                ? round((float)$activeCalc['groups']['hasil_kerja']['weighted_score'] * $scale, 2)
+                ? "'" . number_format(round((float)$activeCalc['groups']['hasil_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $prosesKerja = ($hasCalcScore && isset($activeCalc['groups']['proses_kerja']))
-                ? round((float)$activeCalc['groups']['proses_kerja']['weighted_score'] * $scale, 2)
+                ? "'" . number_format(round((float)$activeCalc['groups']['proses_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $sikapKerja = ($hasCalcScore && isset($activeCalc['groups']['sikap_kerja']))
-                ? round((float)$activeCalc['groups']['sikap_kerja']['weighted_score'] * $scale, 2)
+                ? "'" . number_format(round((float)$activeCalc['groups']['sikap_kerja']['weighted_score'] * $scale, 2), 2)
                 : '-';
             $hasManMgt = $activeCalc && isset($activeCalc['groups']['man_management']);
             $manMgt = ($hasCalcScore && $hasManMgt)
-                ? round((float)$activeCalc['groups']['man_management']['weighted_score'] * $scale, 2)
+                ? "'" . number_format(round((float)$activeCalc['groups']['man_management']['weighted_score'] * $scale, 2), 2)
                 : '-';
-            $totalNilai = ($grandTotal > 0) ? round((float)$grandTotal, 2) : '-';
+            $totalNilai = ($grandTotal > 0) ? "'" . number_format((float)$grandTotal, 2) : '-';
 
             $pkForeman = '-';
             if (!$isGol4Up && !$isSecretaryEmp) {
