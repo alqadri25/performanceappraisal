@@ -117,7 +117,7 @@ class PenilaianController extends Controller
 
         $evaluatedList = [];
         $totalPoin = 0.0;
-        $actualCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
+        $actualCounts = ['S' => 0, 'AS' => 0, 'A' => 0, 'B+' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $quotaActualCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
         $deptQuotaActualCounts = ['S' => 0, 'A' => 0, 'B' => 0, 'C' => 0, 'K' => 0];
 
@@ -181,9 +181,9 @@ class PenilaianController extends Controller
 
                     if ($isEvaluated) {
                         $docking = trim((string)($doc['docking_final'] ?? ''));
-                        $deptGradeRow = $docking !== ''
-                            ? $docking
-                            : (($deptScoreVal > 0) ? $this->calcService->scoreToGrade($deptScoreVal) : ($doc['grade_original'] ?? 'K'));
+                        $deptGradeRow = ($deptScoreVal > 0)
+                            ? $this->calcService->scoreToGrade((float)$deptScoreVal)
+                            : ($docking !== '' ? $docking : ($doc['grade_original'] ?? 'K'));
                         $deptScoreRow = number_format((float)$deptScoreVal, 2);
                     }
                 } else {
@@ -199,9 +199,9 @@ class PenilaianController extends Controller
 
                     if ($isEvaluatedByDept) {
                         $docking = trim((string)($doc['docking_final'] ?? ''));
-                        $deptGradeRow = $docking !== ''
-                            ? $docking
-                            : (($deptScoreVal > 0) ? $this->calcService->scoreToGrade($deptScoreVal) : ($doc['grade_original'] ?? 'K'));
+                        $deptGradeRow = ($deptScoreVal > 0)
+                            ? $this->calcService->scoreToGrade((float)$deptScoreVal)
+                            : ($docking !== '' ? $docking : ($doc['grade_original'] ?? 'K'));
                         $deptScoreRow = number_format((float)$deptScoreVal, 2);
                     }
                 }
@@ -215,29 +215,36 @@ class PenilaianController extends Controller
 
             if ($isEvaluated) {
                 $docking = trim((string)($doc['docking_final'] ?? ''));
-                $grade = ($isDeptOrDivHead && $docking !== '')
-                    ? $docking
-                    : (($score > 0) ? $this->calcService->scoreToGrade($score) : ($doc['grade_original'] ?? 'K'));
+                $grade = ((float)$score > 0)
+                    ? $this->calcService->scoreToGrade((float)$score)
+                    : (($isDeptOrDivHead && $docking !== '') ? $docking : ($doc['grade_original'] ?? 'K'));
                 $totalPoin += (float)$score;
                 if (isset($actualCounts[$grade])) {
                     $actualCounts[$grade]++;
                 }
                 if (!$isGol4UpForm) {
-                    if ($isDeptOrDivHead && $deptGradeRow && isset($deptQuotaActualCounts[$deptGradeRow])) {
-                        $deptQuotaActualCounts[$deptGradeRow]++;
-                        if (isset($deptActualKjMatrix[$kjNorm][$deptGradeRow])) {
-                            $deptActualKjMatrix[$kjNorm][$deptGradeRow]++;
+                    $toQuotaBucket = static fn (?string $g): ?string => match ($g) {
+                        'AS' => 'A',
+                        'B+' => 'B',
+                        default => $g,
+                    };
+                    $quotaDeptGrade = $toQuotaBucket($deptGradeRow);
+                    if ($isDeptOrDivHead && $quotaDeptGrade && isset($deptQuotaActualCounts[$quotaDeptGrade])) {
+                        $deptQuotaActualCounts[$quotaDeptGrade]++;
+                        if (isset($deptActualKjMatrix[$kjNorm][$quotaDeptGrade])) {
+                            $deptActualKjMatrix[$kjNorm][$quotaDeptGrade]++;
                             $deptActualKjMatrix[$kjNorm]['total']++;
                         }
                     }
 
                     $shouldCountIntoOwnActual = !$isDivHeadUser || $hasDivFinalRow;
+                    $quotaGrade = $toQuotaBucket($grade);
                     if ($shouldCountIntoOwnActual) {
-                        if (isset($quotaActualCounts[$grade])) {
-                            $quotaActualCounts[$grade]++;
+                        if ($quotaGrade && isset($quotaActualCounts[$quotaGrade])) {
+                            $quotaActualCounts[$quotaGrade]++;
                         }
-                        if (isset($actualKjMatrix[$kjNorm][$grade])) {
-                            $actualKjMatrix[$kjNorm][$grade]++;
+                        if ($quotaGrade && isset($actualKjMatrix[$kjNorm][$quotaGrade])) {
+                            $actualKjMatrix[$kjNorm][$quotaGrade]++;
                             $actualKjMatrix[$kjNorm]['total']++;
                         }
                     }
@@ -287,12 +294,16 @@ class PenilaianController extends Controller
                     $namaBagian = ($seksiRaw !== '' && $seksiRaw !== '-') ? $seksiRaw : $namaSect;
                 }
 
+                $docFallbackGrade = ((float)($doc['total_nilai'] ?? 0) > 0)
+                    ? $this->calcService->scoreToGrade((float)$doc['total_nilai'])
+                    : ($doc['grade_original'] ?? '-');
+
                 // Mandiri Grade (Khusus Form 07-006 / KJ > 5 Mandiri)
                 $mandiriScores = $nilaiGrouped[$docId]['foreman'] ?? [];
                 $calcMandiri = !empty($mandiriScores) ? $this->calcService->calculate($kodeForm, $mandiriScores) : null;
                 $mandiriGrade = ($calcMandiri && ($calcMandiri['grand_total'] ?? 0) > 0)
                     ? $this->calcService->scoreToGrade($calcMandiri['grand_total'])
-                    : ($isGol4UpForm && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) ? ($doc['grade_original'] ?? '-') : '-');
+                    : ($isGol4UpForm && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) ? $docFallbackGrade : '-');
 
                 if ($isSelf && $user->isSectionHead() && $mandiriGrade === '-') {
                     $mandiriGrade = $grade;
@@ -300,7 +311,7 @@ class PenilaianController extends Controller
                 if ($isSelf && $user->isForeman() && $isGol4UpForm) {
                     $mandiriGrade = ($calcMandiri && ($calcMandiri['grand_total'] ?? 0) > 0)
                         ? $this->calcService->scoreToGrade($calcMandiri['grand_total'])
-                        : ($grade !== '-' ? $grade : ($doc['grade_original'] ?? '-'));
+                        : ($grade !== '-' ? $grade : $docFallbackGrade);
                 }
 
                 // Foreman Grade
@@ -310,7 +321,7 @@ class PenilaianController extends Controller
                     $calcFM = !empty($fScores) ? $this->calcService->calculate($kodeForm, $fScores) : null;
                     $foremanGrade = ($calcFM && ($calcFM['grand_total'] ?? 0) > 0)
                         ? $this->calcService->scoreToGrade($calcFM['grand_total'])
-                        : (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) ? ($doc['grade_original'] ?? '-') : '-');
+                        : (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) ? $docFallbackGrade : '-');
                 } elseif ($isSelf && $user->isForeman()) {
                     $foremanGrade = $mandiriGrade;
                 }
@@ -325,14 +336,14 @@ class PenilaianController extends Controller
                     } elseif ($isSelf && $user->isSectionHead()) {
                         $sectGrade = $mandiriGrade !== '-' ? $mandiriGrade : $grade;
                     } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
-                        $sectGrade = $doc['grade_original'] ?? $mandiriGrade;
+                        $sectGrade = $docFallbackGrade !== '-' ? $docFallbackGrade : $mandiriGrade;
                     }
                 } else {
                     $shScores = $nilaiGrouped[$docId]['section_head'] ?? [];
                     $calcSH = !empty($shScores) ? $this->calcService->calculate($kodeForm, $shScores) : null;
                     $sectGrade = ($calcSH && ($calcSH['grand_total'] ?? 0) > 0)
                         ? $this->calcService->scoreToGrade($calcSH['grand_total'])
-                        : (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head']) ? ($doc['grade_original'] ?? $grade) : '-');
+                        : (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head']) ? ($docFallbackGrade !== '-' ? $docFallbackGrade : $grade) : '-');
                 }
 
                 // Sinkronkan aturan kolom Nilai PK Foreman, Nilai Mandiri, Nilai PK Sect Head, Nilai PK Dept Head untuk Section Head, Dept Head & Div Head
@@ -468,6 +479,7 @@ class PenilaianController extends Controller
                     if (($er['total_nilai'] ?? '0.00') === '0.00' && ($v = $fmtFallback($fb['Total Nilai'] ?? null))) {
                         $er['total_nilai'] = $v;
                         $er['score'] = $v;
+                        $er['grade'] = $this->calcService->scoreToGrade((float)str_replace(',', '', $v));
                     }
                 }
                 unset($er);
