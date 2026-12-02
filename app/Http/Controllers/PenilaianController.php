@@ -2845,9 +2845,9 @@ class PenilaianController extends Controller
                 if (in_array($status, ['menunggu_foreman', 'draft', 'menunggu_section_head', 'menunggu_dept_head', 'revisi'])) {
                     continue;
                 }
-                // For Golongan 4 forms, dept_head is Division Head (Penilai Final)
+                // For Golongan 4 forms (except karyawan_gol4 and dept_and_div), dept_head is Division Head (Penilai Final)
                 // When status is 'menunggu_div_head', Division Head has NOT signed yet!
-                if ($isGol4Up && !$isKaryawan07006 && $status === 'menunggu_div_head') {
+                if ($isGol4Up && !$isKaryawan07006 && !self::isDirectDeptDivSubordinate($karyawan, $dokumen) && $status === 'menunggu_div_head') {
                     continue;
                 }
             }
@@ -2920,7 +2920,7 @@ class PenilaianController extends Controller
                         $signerName = !empty($dokumen['nama_section_head']) ? $dokumen['nama_section_head'] : ($karyawan['section_head_nama'] ?? null);
                     }
                 } elseif ($level === 'dept_head') {
-                    if ($isKaryawan07006) {
+                    if ($isKaryawan07006 || self::isDirectDeptDivSubordinate($karyawan, $dokumen)) {
                         $signerNrp = !empty($dokumen['nrp_dept_head']) ? $dokumen['nrp_dept_head'] : ($karyawan['nrp_dept_head'] ?? null);
                         $signerName = !empty($dokumen['nama_dept_head']) ? $dokumen['nama_dept_head'] : ($karyawan['dept_head_nama'] ?? null);
                         $signerRole = 'dept_head';
