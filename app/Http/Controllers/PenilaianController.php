@@ -10035,12 +10035,32 @@ class PenilaianController extends Controller
 
             $isGol4UpForm = self::isForm07006($kodeForm);
             $hasForemanStructure = self::requiresForemanStage($k, $kodeForm, $status);
-            $isSecretaryEmp = str_contains(strtoupper((string)($k['seksi'] ?? ($k['nama_sect'] ?? ''))), 'SECRETARY') 
-                || in_array((string)$nrp, ['268', '1237']);
+            $jabatanUpper = strtoupper(trim((string)($k['jabatan'] ?? '')));
+            $isSecretaryEmp = str_contains(strtoupper((string)($k['seksi'] ?? ($k['nama_sect'] ?? ''))), 'SECRETARY')
+                || str_contains($jabatanUpper, 'SECRETARY')
+                || in_array((string)$nrp, ['268', '1237'], true);
+
+            $isDirectDivEmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
+            $isDivHeadSelf = !$isSecretaryEmp && (
+                strtoupper(trim($kodeForm)) === '07-006-DIV'
+                || str_contains($jabatanUpper, 'DIVISION HEAD')
+                || str_contains($jabatanUpper, 'DIV HEAD')
+            );
+            $isKaryawan07006Form = ($kodeForm === '07-006-KARYAWAN');
+            $isDeptHeadSelfForm = !$isSecretaryEmp && !$isDivHeadSelf && (
+                strtoupper(trim($kodeForm)) === '07-006-DH'
+                || str_contains($jabatanUpper, 'DEPARTMENT HEAD')
+                || str_contains($jabatanUpper, 'DEPT HEAD')
+                || str_contains($jabatanUpper, 'MANAGER')
+            );
+            $isSectionHeadSelfForm = !$isSecretaryEmp && !$isDivHeadSelf && !$isDeptHeadSelfForm && (
+                strtoupper(trim($kodeForm)) === '07-006-SH'
+                || ((str_contains($jabatanUpper, 'SECTION HEAD') || str_contains($jabatanUpper, 'SECT HEAD') || str_contains($jabatanUpper, 'KASIE')) && !str_contains($jabatanUpper, 'NON KASIE'))
+            );
 
             // 1. NILAI PK FOREMAN (JIKA ADA)
             $pkForeman = '-';
-            if ($hasForemanStructure && !$isSecretaryEmp) {
+            if ($hasForemanStructure && !$isSecretaryEmp && !$isSectionHeadSelfForm && !$isDeptHeadSelfForm && !$isDivHeadSelf) {
                 $fScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
                 if (!empty($fScores)) {
                     $calcFM = $this->calcService->calculate($kodeForm, $fScores);
@@ -10050,34 +10070,40 @@ class PenilaianController extends Controller
                 }
             }
 
-            $isDirectDivEmp = self::isDirectDivSubordinate($k, $doc) || ($kodeForm === '07-006-DIRECT');
-            $isDivHeadSelf = (strtoupper(trim($kodeForm)) === '07-006-DIV')
-                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DIVISION HEAD');
-
-            $isKaryawan07006Form = ($kodeForm === '07-006-KARYAWAN');
-            $isSectionHeadSelfForm = ($kodeForm === '07-006-SH');
-            $isDeptHeadSelfForm = (strtoupper(trim($kodeForm)) === '07-006-DH')
-                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DEPARTMENT HEAD')
-                || str_contains(strtoupper((string)($k['jabatan'] ?? '')), 'DEPT HEAD');
-
-            // 1B. NILAI PK MANDIRI (Khusus Form 07-006 SH/DH/DIV atau Secretary yang mengisi evaluasi mandiri; 07-006-KARYAWAN & Direct Div Head tidak ada Mandiri)
+            // 1B. NILAI PK MANDIRI (Section Head, Dept Head/Manager, Division Head, Secretary)
             $pkMandiri = '-';
-            if ((!$isDirectDivEmp || $isDivHeadSelf) && (($isGol4UpForm && !$isKaryawan07006Form) || $isSecretaryEmp)) {
+            if ($isDivHeadSelf) {
+                $divSelfScores = ($docId && !empty($nilaiByDoc[$docId]['dept_head']))
+                    ? $nilaiByDoc[$docId]['dept_head']
+                    : (($docId && !empty($nilaiByDoc[$docId]['foreman']))
+                        ? $nilaiByDoc[$docId]['foreman']
+                        : (($docId && !empty($nilaiByDoc[$docId]['div_head'])) ? $nilaiByDoc[$docId]['div_head'] : []));
+                if (!empty($divSelfScores)) {
+                    $calcDivSelf = $this->calcService->calculate($kodeForm, $divSelfScores);
+                    $pkMandiri = ($calcDivSelf['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcDivSelf['grand_total']) : '-';
+                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
+                    $pkMandiri = $doc['grade_original'];
+                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['total_nilai']) && (float)$doc['total_nilai'] > 0) {
+                    $pkMandiri = $this->calcService->scoreToGrade((float)$doc['total_nilai']);
+                }
+            } elseif ($isSecretaryEmp || $isSectionHeadSelfForm || $isDeptHeadSelfForm) {
                 $mandiriScores = ($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : [];
                 if (!empty($mandiriScores)) {
                     $calcMandiri = $this->calcService->calculate($kodeForm, $mandiriScores);
                     $pkMandiri = ($calcMandiri['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcMandiri['grand_total']) : '-';
-                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman'])) {
-                    $pkMandiri = !empty($doc['grade_original']) ? $doc['grade_original'] : '-';
+                } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman']) && !empty($doc['grade_original'])) {
+                    $pkMandiri = $doc['grade_original'];
                 }
             }
 
-            // 2. NILAI PK SECT (Section Head)
+            // 2. NILAI PK SECT (Section Head: sama dengan PK MANDIRI; Secretary/Dept Head/Div Head: '-'; Karyawan lain: sesuai nilai Section Head)
             $pkSection = '-';
             if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf || $isDeptHeadSelfForm) {
                 $pkSection = '-';
+            } elseif ($isSectionHeadSelfForm) {
+                $pkSection = $pkMandiri;
             } elseif ($isGol4UpForm) {
-                $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : (($docId && isset($nilaiByDoc[$docId]['foreman'])) ? $nilaiByDoc[$docId]['foreman'] : []);
+                $shScores = ($docId && isset($nilaiByDoc[$docId]['section_head'])) ? $nilaiByDoc[$docId]['section_head'] : [];
                 if (!empty($shScores) && !in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
                     $calcSH = $this->calcService->calculate($kodeForm, $shScores);
                     $pkSection = ($calcSH['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcSH['grand_total']) : '-';
@@ -10093,16 +10119,18 @@ class PenilaianController extends Controller
                     $calcSH = $this->calcService->calculate($kodeForm, $nilaiByDoc[$docId]['foreman']);
                     $pkSection = ($calcSH['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcSH['grand_total']) : '-';
                 } elseif (!in_array($status, ['draft', 'belum_ada', 'menunggu_foreman', 'menunggu_section_head'])) {
-                    $pkSection = $doc['grade_original'] ?? (($doc['total_nilai'] ?? 0) > 0 ? $this->calcService->scoreToGrade((float)$doc['total_nilai']) : '-');
+                    $pkSection = !empty($doc['grade_original']) ? $doc['grade_original'] : (($doc['total_nilai'] ?? 0) > 0 ? $this->calcService->scoreToGrade((float)$doc['total_nilai']) : '-');
                 }
             }
 
-            // 3. NILAI PK DEPT (Department Head)
+            // 3. NILAI PK DEPT (Dept Head/Manager: sama dengan PK MANDIRI; Secretary/Div Head: '-'; Karyawan lain: sesuai nilai Dept Head)
             $pkDept = '-';
             if ($isSecretaryEmp || $isDirectDivEmp || $isDivHeadSelf) {
                 $pkDept = '-';
+            } elseif ($isDeptHeadSelfForm) {
+                $pkDept = $pkMandiri;
             } elseif (in_array($status, ['menunggu_div_head', 'selesai'])) {
-                $dhSlotLevel = $isSectionHeadSelfForm ? 'section_head' : ($isDeptHeadSelfForm ? 'foreman' : 'dept_head');
+                $dhSlotLevel = $isSectionHeadSelfForm ? 'section_head' : 'dept_head';
                 $dhScores = ($docId && isset($nilaiByDoc[$docId][$dhSlotLevel])) ? $nilaiByDoc[$docId][$dhSlotLevel] : [];
                 if (!empty($dhScores)) {
                     $calcDH = $this->calcService->calculate($kodeForm, $dhScores);
@@ -10110,41 +10138,64 @@ class PenilaianController extends Controller
                 } else {
                     $calcDeptGrade = null;
                 }
-                if (!empty($doc['docking_dept'])) {
+                if (!empty($doc['docking_dept']) && $doc['docking_dept'] !== '-') {
                     $pkDept = $doc['docking_dept'];
                 } elseif ($calcDeptGrade !== null) {
                     $pkDept = $calcDeptGrade;
                 } elseif ($status === 'selesai') {
-                    $pkDept = $doc['docking_final'] ?? (!empty($doc['grade_original']) ? $doc['grade_original'] : ($pkSection !== '-' ? $pkSection : '-'));
+                    $pkDept = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
+                        ? $doc['docking_final']
+                        : (!empty($doc['grade_original']) ? $doc['grade_original'] : ($pkSection !== '-' ? $pkSection : '-'));
                 }
             }
 
-            // 4. NILAI PK DIV (Division Head)
+            // 4. NILAI PK DIV (Division Head: sama dengan PK MANDIRI; Secretary: '-'; Karyawan lain: saat selesai oleh Division Head)
             $pkDiv = '-';
-            if ($status === 'selesai') {
-                $divScores = ($docId && isset($nilaiByDoc[$docId]['div_head'])) ? $nilaiByDoc[$docId]['div_head'] : [];
-                if (!empty($divScores)) {
-                    $calcDiv = $this->calcService->calculate($kodeForm, $divScores);
+            if ($isSecretaryEmp) {
+                $pkDiv = '-';
+            } elseif ($isDivHeadSelf) {
+                $pkDiv = $pkMandiri;
+            } elseif ($status === 'selesai') {
+                $divSlotScores = ($docId && !empty($nilaiByDoc[$docId]['div_head']))
+                    ? $nilaiByDoc[$docId]['div_head']
+                    : (($isDeptHeadSelfForm && $docId && !empty($nilaiByDoc[$docId]['dept_head']))
+                        ? $nilaiByDoc[$docId]['dept_head']
+                        : (($isSectionHeadSelfForm && $docId && !empty($nilaiByDoc[$docId]['dept_head'])) ? $nilaiByDoc[$docId]['dept_head'] : []));
+                if (!empty($divSlotScores)) {
+                    $calcDiv = $this->calcService->calculate($kodeForm, $divSlotScores);
                     $calcDivGrade = ($calcDiv['grand_total'] > 0) ? $this->calcService->scoreToGrade($calcDiv['grand_total']) : null;
                 } else {
                     $calcDivGrade = null;
                 }
-                $pkDiv = $doc['docking_div'] ?? $doc['docking_final'] ?? $calcDivGrade ?? $doc['grade_original'] ?? (($isSecretaryEmp || $isDivHeadSelf) ? ($pkMandiri !== '-' ? $pkMandiri : '-') : ($pkDept !== '-' ? $pkDept : '-'));
+                if (!empty($doc['docking_div']) && $doc['docking_div'] !== '-') {
+                    $pkDiv = $doc['docking_div'];
+                } elseif (!empty($doc['docking_final']) && $doc['docking_final'] !== '-') {
+                    $pkDiv = $doc['docking_final'];
+                } elseif ($calcDivGrade !== null) {
+                    $pkDiv = $calcDivGrade;
+                } elseif ($pkDept !== '-') {
+                    $pkDiv = $pkDept;
+                } elseif (!empty($doc['grade_original'])) {
+                    $pkDiv = $doc['grade_original'];
+                }
             }
 
-            // 5. NILAI PK FINAL
+            // 5. NILAI PK FINAL (Secretary: '-'; Division Head / Penilai Terakhir atau status selesai: nilai final tanpa menghapus PK MANDIRI & PK DIV)
             $pkFinal = '-';
-            if ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
+            if ($isSecretaryEmp) {
+                $pkFinal = '-';
+            } elseif ($user->isDivisionHead() || in_array(strtolower($user->role ?? ''), ['div_head', 'division_head'])) {
                 $pkFinal = $pkDiv;
-            } elseif ($isSecretaryEmp) {
-                $pkFinal = ($status === 'selesai')
-                    ? ($doc['docking_final'] ?? ($pkDiv !== '-' ? $pkDiv : ($doc['grade_original'] ?? '-')))
-                    : '-';
-                if (empty($pkFinal)) $pkFinal = '-';
             } elseif ($user->isDepartmentHead() || in_array(strtolower($user->role ?? ''), ['dept_head', 'department_head'])) {
                 $pkFinal = $pkDept;
+            } elseif ($isDivHeadSelf && ($status === 'selesai' || $pkDiv !== '-')) {
+                $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
+                    ? $doc['docking_final']
+                    : $pkDiv;
             } elseif ($status === 'selesai') {
-                $pkFinal = $doc['docking_final'] ?? ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : '-'));
+                $pkFinal = (!empty($doc['docking_final']) && $doc['docking_final'] !== '-')
+                    ? $doc['docking_final']
+                    : ($pkDiv !== '-' ? $pkDiv : ($pkDept !== '-' ? $pkDept : (!empty($doc['grade_original']) ? $doc['grade_original'] : '-')));
             }
 
             // PK Original (dipertahankan untuk backward compatibility)
